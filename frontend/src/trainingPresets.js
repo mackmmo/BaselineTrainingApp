@@ -15,6 +15,18 @@ function preset(id,name,group,category,minutes,equipment,source,exercises,note='
 }
 const joint = (id,name,group,minutes,equipment,url,exercises) => preset(id,name,group,'Recovery',minutes,equipment,'AAOS conditioning · selected exercises; editable session',exercises,jointNote,url);
 export const trainingPresets = [
+  preset('lockoff-supported','Lock-off · feet supported','Shoulder','Recovery',5,'Pull-up bar or large jugs; stable foot support',archive+' · sub-max lock-off warm-up; effort adapted',
+    [ex('Feet-supported lock-off','3 × 30s · 30s rest · elbow angle 90–120° (180° = straight) · keep feet supported, pull gently; stop if painful')],jointNote),
+  preset('lockoff-90','Isometric lock-off · 90°','Shoulder','Recovery',5,'Pull-up bar or large jugs; foot support or pulley','Baseline archive · Ddbf7d8a1e0 · 30s hold; sets, rest and assistance adapted',
+    [ex('Isometric lock-off · 90°','3 × 10–30s · 60–90s rest · elbow bent to a right angle · use foot/pulley assistance; log hold time and assistance; stop if painful')],jointNote+' Warm up first. Use assistance to keep the holds submaximal.'),
+  preset('lockoff-140','Isometric lock-off · 140°','Shoulder','Recovery',5,'Pull-up bar or large jugs; foot support or pulley','Baseline archive · Ddbf7d8a1e0 · 30s hold; sets, rest and assistance adapted',
+    [ex('Isometric lock-off · 140°','3 × 10–30s · 60–90s rest · elbow angle 140° (180° = straight) · use foot/pulley assistance; log hold time and assistance; stop if painful')],jointNote+' Warm up first. Use assistance to keep the holds submaximal.'),
+  preset('pushup-standard','Push-ups','General strength','Strength',10,'Floor or mat','App-authored editable strength template',
+    [ex('Push-up','3 × 8–12 · 60–90s rest · controlled full reps in a comfortable range; stop before form breaks · log completed reps')],jointNote),
+  preset('pushup-incline','Push-ups · incline','General strength','Strength',10,'Stable bench or counter','App-authored editable regression of standard push-ups',
+    [ex('Incline push-up','3 × 8–12 · 60–90s rest · hands on stable elevated support · choose height for controlled, pain-free reps; log height and reps')],jointNote),
+  preset('pushup-isometric','Isometric push-up · 90°','Shoulder','Recovery',5,'Floor or stable elevated support','Baseline archive · Ddbf7d8a1e0 and Send Ready Exercises A3:D3 · hold duration and assistance adapted',
+    [ex('Isometric push-up · 90°','3 × 10–30s · 60s rest · hold with elbows near a right angle, trunk steady · use an incline as needed; log hold time and support height; stop if painful')],jointNote+' Warm up first; choose a comfortable hold depth.'),
   preset('hang-20','20 mm hangs · 10 seconds','Hangboard strength','Strength',30,'20 mm edge, weights or pulley',archive,
     [warm,ex('20 mm half-crimp hangs','5 × 10s · 60s rest · source target: 80% of 10s maximum load · adjust added weight / assistance')],fingerNote),
   preset('hang-10','10 mm hangs · 10 seconds','Hangboard strength','Strength',30,'10 mm edge, weights or pulley',archive,

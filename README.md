@@ -93,4 +93,4 @@ See [the training reference](docs/training-reference.md) for the November 26, 20
 
 ## Expanded presets
 
-The library now includes 36 searchable presets, including elbow, shoulder, knee, hangboard strength/endurance, and campus board options. Custom New workout remains available. See [preset sources and behavior](docs/preset-library.md).
+The library now includes 42 searchable library entries, including elbow, shoulder, knee, hangboard strength/endurance, and campus board options. Custom New workout remains available. See [preset sources and behavior](docs/preset-library.md).
