@@ -1,0 +1,67 @@
+import json
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.views.decorators.http import require_http_methods
+from rest_framework import viewsets
+from rest_framework.exceptions import ValidationError as ApiValidationError
+from rest_framework.generics import get_object_or_404
+from .models import Cycle, Workout, Session
+from .serializers import CycleSerializer, WorkoutSerializer, SessionSerializer
+
+@require_http_methods(['GET','POST','DELETE'])
+def auth(request):
+    if request.method == 'GET':
+        return JsonResponse({'csrf':get_token(request),'user':request.user.username if request.user.is_authenticated else None})
+    if request.method == 'DELETE':
+        logout(request)
+        return JsonResponse({'user':None,'csrf':get_token(request)})
+    try:
+        data = json.loads(request.body)
+        if not isinstance(data, dict):
+            raise ValueError('Expected a JSON object.')
+        username, password = data.get('username',''), data.get('password','')
+        if not isinstance(username,str) or not isinstance(password,str) or not username.strip() or len(username)>150:
+            raise ValueError('Enter a valid username and password.')
+        if data.get('register'):
+            validate_password(password, User(username=username))
+            User.objects.create_user(username=username, password=password)
+        user = authenticate(request, username=username, password=password)
+        if not user:
+            return JsonResponse({'detail':'Incorrect username or password.'},status=400)
+        login(request,user)
+        return JsonResponse({'user':user.username,'csrf':get_token(request)})
+    except (ValueError, ValidationError, IntegrityError) as exc:
+        message = 'That username is already taken.' if isinstance(exc,IntegrityError) else '; '.join(getattr(exc,'messages',[str(exc)]))
+        return JsonResponse({'detail':message},status=400)
+
+def health(request):
+    return JsonResponse({'status':'ok'})
+
+class OwnedViewSet(viewsets.ModelViewSet):
+    def get_queryset(self):
+        return self.queryset.filter(user=self.request.user).order_by('id')
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+class CycleViewSet(OwnedViewSet):
+    queryset = Cycle.objects.all()
+    serializer_class = CycleSerializer
+
+class WorkoutViewSet(OwnedViewSet):
+    queryset = Workout.objects.all()
+    serializer_class = WorkoutSerializer
+
+class SessionViewSet(OwnedViewSet):
+    queryset = Session.objects.all()
+    serializer_class = SessionSerializer
+    def perform_create(self, serializer):
+        workout_id = self.request.data.get('workout_id')
+        if not isinstance(workout_id,int):
+            raise ApiValidationError('Select a workout.')
+        workout = get_object_or_404(Workout,pk=workout_id,user=self.request.user)
+        serializer.save(user=self.request.user,name=workout.name,category=workout.category,minutes=workout.minutes,exercises=workout.exercises,results=[],status='planned',actual_minutes=None,effort=None)
