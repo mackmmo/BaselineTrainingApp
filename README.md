@@ -90,3 +90,7 @@ UI simplification verified: production build passed; mobile preset list and logi
 ## Training archive reference
 
 See [the training reference](docs/training-reference.md) for the November 26, 2026 archive review: planning models, exercise families, assessment distinctions, source conflicts, and implications for future app work. These are documented findings, not newly implemented features. The private file-by-file coverage record is stored outside this app directory in `../baseline-review/coverage.json`; it is not included in the source archive or app seed data.
+
+## Expanded presets
+
+The library now includes 36 searchable presets, including elbow, shoulder, knee, hangboard strength/endurance, and campus board options. Custom New workout remains available. See [preset sources and behavior](docs/preset-library.md).
