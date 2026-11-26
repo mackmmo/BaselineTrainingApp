@@ -1,5 +1,5 @@
 from django.contrib.auth.models import User
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from rest_framework.test import APIClient
 from .models import Workout, Session, Cycle
 
@@ -49,3 +49,40 @@ class TrainingTests(TestCase):
         token=response.json()['csrf']
         self.assertEqual(c.delete('/api/auth/',HTTP_X_CSRFTOKEN=token).status_code,200)
         self.assertIsNone(c.get('/api/auth/').json()['user'])
+
+    @override_settings(SIGNUP_CODE='friends-only')
+    def test_signup_requires_code(self):
+        c = Client(enforce_csrf_checks=True)
+        token = c.get('/api/auth/').json()['csrf']
+        payload = {'username':'friend', 'password':'StrongRock!8451', 'register':True}
+        self.assertEqual(c.post('/api/auth/', payload, content_type='application/json', HTTP_X_CSRFTOKEN=token).status_code, 403)
+        self.assertFalse(User.objects.filter(username='friend').exists())
+        payload['signup_code'] = 'friends-only'
+        response = c.post('/api/auth/', payload, content_type='application/json', HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['user'], 'friend')
+        self.assertIn('no-store', response['Cache-Control'])
+
+    @override_settings(DEBUG=False, SIGNUP_CODE='', SECURE_SSL_REDIRECT=False)
+    def test_production_signup_fails_closed_without_code(self):
+        response = Client().post('/api/auth/', {'username':'friend','password':'StrongRock!8451','register':True}, content_type='application/json')
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(User.objects.filter(username='friend').exists())
+
+    def test_production_serves_frontend_and_api(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            Path(tmp, 'index.html').write_text('<html>Baseline</html>')
+            Path(tmp, 'app.js').write_text('console.log("Baseline")')
+            with override_settings(DEBUG=False, WHITENOISE_ROOT=tmp, WHITENOISE_AUTOREFRESH=False, SECURE_SSL_REDIRECT=True):
+                c = Client()
+                root = c.get('/', secure=True)
+                self.assertEqual(root.status_code, 200)
+                self.assertIn(b'Baseline', b''.join(root.streaming_content))
+                asset = c.get('/app.js', secure=True)
+                self.assertEqual(asset.status_code, 200)
+                asset.close()
+                self.assertEqual(c.get('/api/health/', secure=True).json(), {'status':'ok'})
+                self.assertEqual(c.get('/api/workouts/', secure=True).status_code, 403)
+                self.assertEqual(c.get('/', secure=False).status_code, 301)

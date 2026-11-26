@@ -33,37 +33,22 @@ Verification for this update: frontend production build passed; browser verified
 
 ## Render deployment
 
-Put the contents of this directory at the root of a new GitHub repository. The original Costco repository has not been modified. Import `render.yaml` through Render's New Blueprint flow.
+The default `render.yaml` creates **one Docker web service and one managed PostgreSQL database**. React is built in a Node build stage and served by WhiteNoise alongside Django at the same origin. No separate static site, custom domain, CORS setup, or `VITE_API_URL` is needed for this configuration.
 
-The blueprint defines three resources:
+1. Push this directory to `mackmmo/BaselineTrainingApp` on `main`.
+2. In Render, choose **New → Blueprint**, connect that repository, and use `render.yaml`.
+3. Review the resources and charges, then deploy. The configuration selects a paid Starter web service and a `basic-256mb` PostgreSQL database in Oregon. The review screen provides current pricing.
+4. Render generates `SECRET_KEY` and `SIGNUP_CODE`, supplies the internal `DATABASE_URL`, builds React and Django, and runs migrations before starting the web service.
+5. When the service is live, open its `.onrender.com` URL. In the service's Environment settings, reveal `SIGNUP_CODE` and use it to create your account. Share that code only with friends you want to invite. Changing it later does not affect existing accounts. Do not commit it to GitHub.
+6. Verify login, create a workout and cycle, schedule a session, save results, complete it, and check Overview on your phone.
 
-| Resource | Configuration |
-| --- | --- |
-| React static site | `frontend`, `npm ci && npm run build`, publish `dist` |
-| Django web service | `backend`, pip install + collectstatic, pre-deploy migrations, Gunicorn |
-| PostgreSQL | Internal connection from `DATABASE_URL`, external IP access disabled |
+Do not set DEBUG in production. Render's service hostname is accepted automatically. If you add a custom domain, put its hostname in `ALLOWED_HOSTS`. Session cookies are secure, HttpOnly and SameSite=Lax. Auth responses are not cached, and login, signup, logout and API writes require CSRF protection. Production signup fails closed when no signup code is configured.
 
-The API uses the paid `starter` plan, and the database uses `basic-256mb`. Review current Render pricing before creating resources. Nothing has been deployed by this project generation step.
+The first draft saves workout progress explicitly with **Save** or **Complete**. Timers, autosave, structured set logs and previous-result prompts remain future work. Password recovery currently requires the service shell: `python manage.py changepassword USERNAME`. This is intended for personal use and a few friends, not public registration.
 
-### Domains and session authentication
+The prior three-resource setup is preserved in `render.separate.yaml`. Only use that alternative if you intentionally want a separate static site and API. It requires sibling HTTPS custom domains, frontend `VITE_API_URL`, backend `FRONTEND_ORIGIN` and `ALLOWED_HOSTS`, plus the signup code. Do not apply both Blueprints for the same app.
 
-For reliable browser sessions, configure sibling HTTPS custom domains, for example `app.yourdomain.com` on the static site and `api.yourdomain.com` on the web service. Configure these in Render and add the DNS records Render provides.
-
-Set these values when Render prompts:
-
-| Service / variable | Example |
-| --- | --- |
-| Frontend `VITE_API_URL` | `https://api.yourdomain.com` (no `/api` suffix) |
-| Backend `FRONTEND_ORIGIN` | `https://app.yourdomain.com` |
-| Backend `ALLOWED_HOSTS` | `api.yourdomain.com` (hostname only) |
-
-Render generates `SECRET_KEY` and supplies the database's internal URL automatically. The Render service hostname is also accepted automatically. Keep DEBUG unset in production. `COOKIE_SAMESITE=Lax` is correct for sibling custom domains with HTTPS. Cookies remain host-only and session cookies are HttpOnly. React sends credentials and obtains its CSRF token from `/api/auth/`; login, logout, and API writes are CSRF-protected.
-
-Separate `*.onrender.com` defaults can behave as different sites. `COOKIE_SAMESITE=None` with secure cookies allows cross-site cookies where the browser permits them, but third-party cookie blocking can still break login. Use the sibling custom domains above for the intended production setup. Changing `VITE_API_URL` requires rebuilding the static site.
-
-After deployment, verify `/api/health/`, register an account, create a workout and a cycle, select the cycle, schedule a workout, complete it, and confirm its results in Overview. Repeat a login test on your target phone browser. Add login/registration rate limiting at the host or application layer before opening registration broadly.
-
-Render references: [Blueprint specification](https://render.com/docs/blueprint-spec), [Django deployment](https://render.com/docs/deploy-django).
+Render references: [Blueprint setup](https://render.com/docs/infrastructure-as-code), [Docker deployment](https://render.com/docs/docker), [Blueprint specification](https://render.com/docs/blueprint-spec).
 
 ## Local development (PowerShell)
 

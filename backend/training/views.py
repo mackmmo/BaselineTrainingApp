@@ -1,4 +1,7 @@
 import json
+from django.conf import settings
+from django.utils.crypto import constant_time_compare
+from django.views.decorators.cache import never_cache
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -14,9 +17,10 @@ from .models import Cycle, Workout, Session
 from .serializers import CycleSerializer, WorkoutSerializer, SessionSerializer
 
 @require_http_methods(['GET','POST','DELETE'])
+@never_cache
 def auth(request):
     if request.method == 'GET':
-        return JsonResponse({'csrf':get_token(request),'user':request.user.username if request.user.is_authenticated else None})
+        return JsonResponse({'csrf':get_token(request),'user':request.user.username if request.user.is_authenticated else None,'signup_code_required':bool(settings.SIGNUP_CODE) or not settings.DEBUG})
     if request.method == 'DELETE':
         logout(request)
         return JsonResponse({'user':None,'csrf':get_token(request)})
@@ -28,6 +32,9 @@ def auth(request):
         if not isinstance(username,str) or not isinstance(password,str) or not username.strip() or len(username)>150:
             raise ValueError('Enter a valid username and password.')
         if data.get('register'):
+            supplied_code = data.get('signup_code', '')
+            if (settings.SIGNUP_CODE or not settings.DEBUG) and (not settings.SIGNUP_CODE or not isinstance(supplied_code, str) or not constant_time_compare(supplied_code, settings.SIGNUP_CODE)):
+                return JsonResponse({'detail':'A valid signup code is required.'}, status=403)
             validate_password(password, User(username=username))
             User.objects.create_user(username=username, password=password)
         user = authenticate(request, username=username, password=password)
