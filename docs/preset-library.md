@@ -21,7 +21,7 @@ Lock-off additions: feet-supported submaximal holds follow the archive warm-up; 
 
 ## Workout bucket editor
 
-The Workouts screen now presents exercise chips beside named workout buckets. Create any number of buckets, select a destination, and tap chips to append exercises. Duplicate identical library chips within a category are collapsed; different prescriptions remain available. Targets, focus, duration, exercise order, and custom exercises remain editable. Each bucket saves one Workout through the existing API. Saved workouts reopen as buckets and can be scheduled directly with the calendar selector prefilled. Drafts survive navigation within the signed-in app but are not saved across reloads; the Saved/Unsaved indicator shows their state. Closing an unsaved bucket asks before discarding it.
+The Workouts screen now presents exercise chips beside named workout buckets. Create any number of buckets and drag library chips onto the destination bucket to append exercises. Clicking a chip only opens Workout Details; it does not add an exercise. Duplicate identical library chips within a category are collapsed; different prescriptions remain available. Targets, focus, duration, exercise order, and custom exercises remain editable. Each bucket saves one Workout through the existing API. Saved workouts reopen as buckets and can be scheduled directly with the calendar selector prefilled. Drafts survive navigation within the signed-in app but are not saved across reloads; the Saved/Unsaved indicator shows their state. Closing an unsaved bucket asks before discarding it.
 
 ## Assessment metrics
 
@@ -30,3 +30,6 @@ Overview has Training and Assessment metrics tabs. Assessment records are privat
 Records can be created, edited, deleted, and filtered by protocol/cycle. No maximal-test protocol is prescribed. Database migration 0002_assessment is required and runs through the existing Render pre-deploy migration command. Validation covers authentication, ownership, foreign cycle rejection, decimal bounds, assisted-hang validation, partial updates and CRUD. Backend suite: 13 tests pass on SQLite; frontend production build passes.
 
 Browser verification: composed and saved two separate workout buckets, reopened them after reload, verified Schedule preselects the correct workout, and saved/reloaded a finger-strength assessment. Mobile (390px viewport) and desktop (1280px viewport) checks showed no horizontal overflow. Preview data exists only in the local SQLite development database.
+
+
+Compact interaction update: library chips no longer show an inline Target disclosure. Bucket chips no longer show an inline Edit target disclosure. Both open a native modal dialog; bucket details allow editing and reordering. Library details have no Add button. Pointer dragging (mouse, pen, touch) is the only library-to-bucket insertion action, with a highlighted destination and edge auto-scroll. Custom exercise creation remains available. Browser checks verified mouse drag insertion, click-only details, Escape dismissal, editing persistence in the draft, and the popup at a 390px mobile viewport. Physical touch dragging has not been device-tested.
