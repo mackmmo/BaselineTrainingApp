@@ -86,3 +86,37 @@ class TrainingTests(TestCase):
                 self.assertEqual(c.get('/api/health/', secure=True).json(), {'status':'ok'})
                 self.assertEqual(c.get('/api/workouts/', secure=True).status_code, 403)
                 self.assertEqual(c.get('/', secure=False).status_code, 301)
+
+class AssessmentTests(TestCase):
+    def setUp(self):
+        self.user=User.objects.create_user('assessment-owner')
+        self.other=User.objects.create_user('assessment-other')
+        self.client=APIClient()
+        self.client.force_authenticate(self.user)
+        self.payload={'date':'2026-11-26','protocol':'weighted_hang','hand':'both','grip':'Half crimp','edge_mm':20,'duration_seconds':10,'load':15,'unit':'kg','bodyweight':70,'notes':'Test'}
+    def test_crud_and_ownership(self):
+        response=self.client.post('/api/assessments/',self.payload,format='json')
+        self.assertEqual(response.status_code,201,response.data)
+        url=f"/api/assessments/{response.data['id']}/"
+        self.assertEqual(self.client.patch(url,{'load':20},format='json').status_code,200)
+        self.assertEqual(self.client.get('/api/assessments/').data[0]['load'],'20.00')
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get('/api/assessments/').data,[])
+        self.assertEqual(self.client.get(url).status_code,404)
+        self.assertEqual(self.client.patch(url,{'load':30},format='json').status_code,404)
+        self.assertEqual(self.client.delete(url).status_code,404)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.delete(url).status_code,204)
+    def test_validation_and_foreign_cycle(self):
+        foreign=Cycle.objects.create(user=self.other,name='Other',start='2026-11-01',end='2026-12-01')
+        for patch in [{'edge_mm':0},{'duration_seconds':-1},{'bodyweight':0},{'protocol':'block_lift','load':-2},{'load':-80},{'unit':'N'},{'cycle':foreign.id}]:
+            response=self.client.post('/api/assessments/',{**self.payload,**patch},format='json')
+            self.assertEqual(response.status_code,400,response.data)
+        self.assertEqual(self.client.post('/api/assessments/',{**self.payload,'load':-10},format='json').status_code,201)
+    def test_partial_update_checks_existing_protocol(self):
+        created=self.client.post('/api/assessments/',{**self.payload,'protocol':'block_lift'},format='json')
+        self.assertEqual(self.client.patch(f"/api/assessments/{created.data['id']}/",{'load':-10},format='json').status_code,400)
+    def test_requires_auth(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get('/api/assessments/').status_code,403)
+        self.assertEqual(self.client.post('/api/assessments/',self.payload,format='json').status_code,403)

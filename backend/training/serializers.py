@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Cycle, Workout, Session
+from .models import Cycle, Workout, Session, Assessment
 
 class ExerciseSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
@@ -48,4 +48,26 @@ class SessionSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError('Finish each exercise before completing the workout.')
                 if not attrs.get('actual_minutes', self.instance.actual_minutes) or not attrs.get('effort', self.instance.effort):
                     raise serializers.ValidationError('Record duration and effort before completing.')
+        return attrs
+
+class AssessmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Assessment
+        exclude = ['user']
+    def validate_cycle(self, value):
+        if value and value.user_id != self.context['request'].user.id:
+            raise serializers.ValidationError('Invalid cycle.')
+        return value
+    def validate(self, attrs):
+        def value(key):
+            return attrs.get(key, getattr(self.instance, key, None))
+        for key in ['edge_mm', 'duration_seconds']:
+            if value(key) is None or value(key) <= 0:
+                raise serializers.ValidationError({key:'Must be greater than zero.'})
+        if value('bodyweight') is not None and value('bodyweight') <= 0:
+            raise serializers.ValidationError({'bodyweight':'Must be greater than zero.'})
+        if value('protocol') != 'weighted_hang' and value('load') < 0:
+            raise serializers.ValidationError({'load':'Must not be negative for this protocol.'})
+        if value('protocol') == 'weighted_hang' and value('load') < 0 and (value('bodyweight') is None or value('bodyweight') + value('load') <= 0):
+            raise serializers.ValidationError({'load':'For assisted hangs, enter bodyweight greater than assistance.'})
         return attrs

@@ -27,3 +27,17 @@ class Session(models.Model):
     actual_minutes = models.PositiveIntegerField(null=True, blank=True)
     effort = models.PositiveSmallIntegerField(null=True, blank=True)
     notes = models.TextField(blank=True)
+
+class Assessment(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    cycle = models.ForeignKey(Cycle, on_delete=models.SET_NULL, null=True, blank=True)
+    date = models.DateField()
+    protocol = models.CharField(max_length=20, choices=[(x,x) for x in ['weighted_hang','block_lift','force_sensor']])
+    hand = models.CharField(max_length=10, choices=[(x,x) for x in ['both','left','right']])
+    grip = models.CharField(max_length=80)
+    edge_mm = models.DecimalField(max_digits=5, decimal_places=1)
+    duration_seconds = models.DecimalField(max_digits=6, decimal_places=1)
+    load = models.DecimalField(max_digits=7, decimal_places=2)
+    unit = models.CharField(max_length=3, choices=[('kg','kg'),('lb','lb')])
+    bodyweight = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    notes = models.CharField(max_length=1000, blank=True)

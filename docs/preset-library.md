@@ -17,3 +17,16 @@ Composition validation: Node tests cover combining groups, preserving metadata a
 Validation: the initial 36 presets satisfied the actual Django WorkoutSerializer. All 42 entries pass unique-ID and exercise field-length checks; Vite production build passes. No production data changed during this update.
 
 Lock-off additions: feet-supported submaximal holds follow the archive warm-up; 90° and 140° holds adapt the archive shoulder circuit with explicit assistance, shorter hold options, and rest. The standalone isometric push-up adapts the same circuit and generic exercise workbook. Standard and incline push-up set/rep targets are app-authored editable defaults. These are conditioning options, not diagnosis-specific PT prescriptions. Individual exercises can be added independently; warm-up is not automatically inserted.
+
+
+## Workout bucket editor
+
+The Workouts screen now presents exercise chips beside named workout buckets. Create any number of buckets, select a destination, and tap chips to append exercises. Duplicate identical library chips within a category are collapsed; different prescriptions remain available. Targets, focus, duration, exercise order, and custom exercises remain editable. Each bucket saves one Workout through the existing API. Saved workouts reopen as buckets and can be scheduled directly with the calendar selector prefilled. Drafts survive navigation within the signed-in app but are not saved across reloads; the Saved/Unsaved indicator shows their state. Closing an unsaved bucket asks before discarding it.
+
+## Assessment metrics
+
+Overview has Training and Assessment metrics tabs. Assessment records are private to each account and optionally belong to the selected cycle. Fields: date, protocol (weighted/assisted hang, block lift, force sensor), hand, grip, edge in mm, duration in seconds, load, unit, optional bodyweight and notes. For hangs, load means added weight (positive) or assistance (negative). Block lifts store lifted load. Force sensors store the displayed kgf/lbf reading, without inferring peak/average force; record device and measurement details in notes. Values are not automatically converted between units or compared across protocols.
+
+Records can be created, edited, deleted, and filtered by protocol/cycle. No maximal-test protocol is prescribed. Database migration 0002_assessment is required and runs through the existing Render pre-deploy migration command. Validation covers authentication, ownership, foreign cycle rejection, decimal bounds, assisted-hang validation, partial updates and CRUD. Backend suite: 13 tests pass on SQLite; frontend production build passes.
+
+Browser verification: composed and saved two separate workout buckets, reopened them after reload, verified Schedule preselects the correct workout, and saved/reloaded a finger-strength assessment. Mobile (390px viewport) and desktop (1280px viewport) checks showed no horizontal overflow. Preview data exists only in the local SQLite development database.

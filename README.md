@@ -94,3 +94,7 @@ See [the training reference](docs/training-reference.md) for the November 26, 20
 ## Expanded presets
 
 The library now includes 42 searchable library entries, including elbow, shoulder, knee, hangboard strength/endurance, and campus board options. Custom New workout remains available. See [preset sources and behavior](docs/preset-library.md).
+
+## Workout buckets and assessments
+
+Workouts now uses named exercise chips and multiple editable workout buckets. Save each bucket as a workout, then schedule it. Overview includes Assessment metrics for private finger-strength records. Deploy migration 0002_assessment with the existing Render pre-deploy command. Draft buckets are held in memory until Save workout; reload discards unsaved edits.
