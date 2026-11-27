@@ -66,8 +66,10 @@ class AssessmentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({key:'Must be greater than zero.'})
         if value('bodyweight') is not None and value('bodyweight') <= 0:
             raise serializers.ValidationError({'bodyweight':'Must be greater than zero.'})
-        if value('protocol') != 'weighted_hang' and value('load') < 0:
+        if attrs.get('status', getattr(self.instance, 'status', 'completed')) == 'completed' and value('load') is None:
+            raise serializers.ValidationError({'load':'Record a result before completing the assessment.'})
+        if value('load') is not None and value('protocol') != 'weighted_hang' and value('load') < 0:
             raise serializers.ValidationError({'load':'Must not be negative for this protocol.'})
-        if value('protocol') == 'weighted_hang' and value('load') < 0 and (value('bodyweight') is None or value('bodyweight') + value('load') <= 0):
+        if value('load') is not None and value('protocol') == 'weighted_hang' and value('load') < 0 and (value('bodyweight') is None or value('bodyweight') + value('load') <= 0):
             raise serializers.ValidationError({'load':'For assisted hangs, enter bodyweight greater than assistance.'})
         return attrs

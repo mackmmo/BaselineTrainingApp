@@ -136,3 +136,26 @@ class AssessmentTests(TestCase):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get('/api/assessments/').status_code,403)
         self.assertEqual(self.client.post('/api/assessments/',self.payload,format='json').status_code,403)
+
+    def test_schedule_reschedule_and_complete_assessment(self):
+        payload={**self.payload,'status':'planned','load':None}
+        created=self.client.post('/api/assessments/',payload,format='json')
+        self.assertEqual(created.status_code,201,created.data)
+        url=f"/api/assessments/{created.data['id']}/"
+        self.assertEqual(created.data['status'],'planned')
+        self.assertIsNone(created.data['load'])
+        moved=self.client.patch(url,{'date':'2026-12-02'},format='json')
+        self.assertEqual(moved.status_code,200,moved.data)
+        self.assertEqual(moved.data['date'],'2026-12-02')
+        self.assertEqual(self.client.patch(url,{'status':'completed'},format='json').status_code,400)
+        complete=self.client.patch(url,{'status':'completed','load':0},format='json')
+        self.assertEqual(complete.status_code,200,complete.data)
+        self.assertEqual(complete.data['load'],'0.00')
+        self.assertEqual(complete.data['id'],created.data['id'])
+        self.assertEqual(len(self.client.get('/api/assessments/').data),1)
+        self.assertEqual(self.client.patch(url,{'load':None},format='json').status_code,400)
+    def test_existing_assessment_creation_defaults_to_completed(self):
+        created=self.client.post('/api/assessments/',self.payload,format='json')
+        self.assertEqual(created.status_code,201,created.data)
+        self.assertEqual(created.data['status'],'completed')
+        self.assertEqual(self.client.post('/api/assessments/',{**self.payload,'load':None},format='json').status_code,400)
