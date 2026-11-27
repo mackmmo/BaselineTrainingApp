@@ -41,3 +41,34 @@
 
 /* Give the month its full height; only reserve space for a visible key. */
 .calendar-app .map-layout-map{padding-bottom:0}.calendar-app .map-layout-map.has-color-scale{padding-bottom:40px}.calendar-app .map-scale{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;max-width:calc(100% - 16px);bottom:4px;padding:.25rem .4rem}.calendar-app .map-scale small{display:none}.calendar-app .map-scale>div{margin:0}.calendar-app .day-activities{display:flex;flex-direction:column;gap:.2rem;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:left}.calendar-app .day-activities .day-workout{font-size:.8rem;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;flex-shrink:0}.calendar-app .day-activities .day-workout+.day-workout{border-top:1px solid #00000012;padding-top:.2rem}.calendar-app .day-number{line-height:1.1}.calendar-app .day-blocks:empty{display:none}@media(max-width:700px){.calendar-app .calendar-layout{grid-template-rows:minmax(300px,1.7fr) minmax(100px,1fr)}.calendar-app .day-activities .day-workout{font-size:.72rem}.calendar-app .map-scale strong{max-width:145px}.calendar-app .map-scale i{width:60px}.calendar-app .map-layout-map.has-color-scale{padding-bottom:38px}}
+
+.mobile-calendar-tools,.mobile-detail-back,.mobile-range-picker{display:none}
+@media(max-width:700px){
+ .app.calendar-app{height:auto;min-height:100dvh;overflow:visible}
+ .calendar-app>main{display:block;padding:.6rem 2%;min-height:0}
+ .calendar-app .stats{display:none}
+ .calendar-app .calendar-layout{display:block;overflow:visible}
+ .calendar-app .calendar-layout .calendar,.calendar-app .calendar-layout.has-selection .calendar{display:flex;overflow:visible}
+ .calendar-app .calendar-layout .detail{display:none}
+ .calendar-app .grid{flex:none;grid-template-rows:none!important;grid-auto-rows:minmax(112px,auto)}
+ .calendar-app .calendar .grid .day{min-height:112px;padding:.35rem .2rem;gap:.3rem}
+ .calendar-app .day-number{font-size:1.1rem}
+ .calendar-app .day-activities{overflow:visible;gap:.35rem}
+ .calendar-app .day-activities .day-workout{font-family:'DM Sans',sans-serif;font-size:.75rem;line-height:1.3;overflow-wrap:anywhere}
+ .calendar-app .day-block{height:5px;min-height:5px}
+ .calendar-app .day-blocks{flex-shrink:0}
+ .calendar-app .mobile-calendar-tools{display:flex;align-items:center;gap:.5rem;padding:.3rem .5rem;border-bottom:1px solid #dedcd5;font-size:.75rem}
+ .mobile-calendar-tools button{font-size:.75rem;min-height:36px;padding:.4rem .6rem}
+ .calendar-app .map-layout-map .map-controls{top:49px}
+ .calendar-app .map-control-panel{max-height:60dvh}
+ .calendar-app.mobile-detail-open{height:100dvh;overflow:hidden}
+ .calendar-app.mobile-detail-open>main{display:flex;flex:1;min-height:0;padding:0}
+ .calendar-app.mobile-detail-open .page-heading{display:none}
+ .calendar-app.mobile-detail-open .calendar-layout{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;border:0}
+ .calendar-app.mobile-detail-open .calendar-layout .calendar{display:none}
+ .calendar-app.mobile-detail-open .calendar-layout .detail{display:flex;flex:1;min-height:0;border:0}
+ .calendar-app .mobile-detail-back{display:block;flex-shrink:0;text-align:left;border:0;border-bottom:1px solid #dedcd5;background:#fff;font-weight:600;padding:.8rem}
+ .calendar-app .mobile-range-picker{display:block;margin-bottom:.8rem;width:100%}
+ .calendar-app .calendar-panel-body{padding:1rem}
+ .calendar-app .calendar-panel-body .back{display:none}
+}
