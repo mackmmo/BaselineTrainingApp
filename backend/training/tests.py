@@ -174,3 +174,23 @@ class AssessmentTests(TestCase):
         self.assertEqual(created.status_code,201,created.data)
         self.assertEqual(created.data['status'],'completed')
         self.assertEqual(self.client.post('/api/assessments/',{**self.payload,'load':None},format='json').status_code,400)
+
+    def test_paired_assessment_results_and_modes(self):
+        payload={**self.payload,'hand':'separate','measurement':'peak_force','protocol':'force_sensor','load':None,'left_load':42,'right_load':46}
+        created=self.client.post('/api/assessments/',payload,format='json')
+        self.assertEqual(created.status_code,201)
+        self.assertEqual(created.data['left_load'],'42.00')
+        self.assertEqual(created.data['right_load'],'46.00')
+        url=f"/api/assessments/{created.data['id']}/"
+        self.assertEqual(self.client.patch(url,{'left_load':None},format='json').status_code,400)
+        self.assertEqual(self.client.patch(url,{'right_load':-1},format='json').status_code,400)
+        self.assertEqual(self.client.patch(url,{'protocol':'block_lift'},format='json').status_code,400)
+        self.assertEqual(self.client.patch(url,{'measurement':'ten_second','duration_seconds':9},format='json').status_code,400)
+        updated=self.client.patch(url,{'measurement':'ten_second','duration_seconds':10,'left_load':0},format='json')
+        self.assertEqual(updated.status_code,200)
+        self.assertEqual(updated.data['left_load'],'0.00')
+        scheduled=self.client.post('/api/assessments/',{**payload,'status':'planned','left_load':None,'right_load':None},format='json')
+        self.assertEqual(scheduled.status_code,201)
+        scheduled_url=f"/api/assessments/{scheduled.data['id']}/"
+        self.assertEqual(self.client.patch(scheduled_url,{'status':'completed','left_load':30},format='json').status_code,400)
+        self.assertEqual(self.client.patch(scheduled_url,{'status':'completed','left_load':30,'right_load':32},format='json').status_code,200)

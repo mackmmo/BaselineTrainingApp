@@ -44,3 +44,6 @@ Training blocks: existing cycles now have a validated six-digit hex color (defau
 
 
 Calendar workspace: Day details and Cycle planner share a tabbed side panel on desktop and a panel beneath the calendar on phones. The calendar fits the viewport and panel content scrolls independently. Select Cycle planner, click the first and last date directly on the calendar, then enter a name/color and save. Reverse selections are normalized; month navigation retains the first date. Editing a cycle loads its range and opens its starting month. Overview links to this planner instead of duplicating a date-picker form.
+
+
+Paired force assessments: one assessment now stores independent left/right results. New entries default to force sensor, separate hands, and 10-second average force for manual Tindeq readings. Peak force is a distinct measurement option. Both force modes use kgf/lbf; 10-second averages require a 10-second duration. Custom assessments preserve weighted-hang/block-lift and single-hand/two-hand workflows. Planned paired tests need no results; completion requires both sides. Calendar and history display both results and measurement type. Migrations 0005 and 0006 preserve existing assessments as Custom; no old reading is inferred to be peak or average. This stores entered Tindeq readings; it does not connect to the device or calculate averages from samples.

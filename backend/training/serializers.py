@@ -67,10 +67,21 @@ class AssessmentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({key:'Must be greater than zero.'})
         if value('bodyweight') is not None and value('bodyweight') <= 0:
             raise serializers.ValidationError({'bodyweight':'Must be greater than zero.'})
-        if attrs.get('status', getattr(self.instance, 'status', 'completed')) == 'completed' and value('load') is None:
-            raise serializers.ValidationError({'load':'Record a result before completing the assessment.'})
-        if value('load') is not None and value('protocol') != 'weighted_hang' and value('load') < 0:
-            raise serializers.ValidationError({'load':'Must not be negative for this protocol.'})
-        if value('load') is not None and value('protocol') == 'weighted_hang' and value('load') < 0 and (value('bodyweight') is None or value('bodyweight') + value('load') <= 0):
-            raise serializers.ValidationError({'load':'For assisted hangs, enter bodyweight greater than assistance.'})
+        if value('measurement') in ['peak_force', 'ten_second'] and value('protocol') != 'force_sensor':
+            raise serializers.ValidationError({'protocol':'Force assessments require the force sensor protocol.'})
+        if value('measurement') == 'ten_second' and value('duration_seconds') != 10:
+            raise serializers.ValidationError({'duration_seconds':'A 10-second average must have a duration of 10 seconds.'})
+        paired = value('hand') == 'separate'
+        fields = ['left_load', 'right_load'] if paired else ['load']
+        completed = attrs.get('status', getattr(self.instance, 'status', 'completed')) == 'completed'
+        for key in fields:
+            result = value(key)
+            if completed and result is None:
+                raise serializers.ValidationError({key:'Record a result before completing the assessment.'})
+            if result is not None and value('protocol') != 'weighted_hang' and result < 0:
+                raise serializers.ValidationError({key:'Must not be negative for this protocol.'})
+            if result is not None and value('protocol') == 'weighted_hang' and result < 0 and (value('bodyweight') is None or value('bodyweight') + result <= 0):
+                raise serializers.ValidationError({key:'For assisted hangs, enter bodyweight greater than assistance.'})
+        for key in (['load'] if paired else ['left_load', 'right_load']):
+            attrs[key] = None
         return attrs
