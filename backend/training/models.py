@@ -6,6 +6,7 @@ class Cycle(models.Model):
     name = models.CharField(max_length=120)
     start = models.DateField()
     end = models.DateField()
+    color = models.CharField(max_length=7, default="#687d52")
 
 class Workout(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

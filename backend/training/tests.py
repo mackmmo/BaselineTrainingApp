@@ -55,6 +55,21 @@ class TrainingTests(TestCase):
         c=Cycle.objects.create(user=self.other,name='Private',start='2026-11-01',end='2026-12-01')
         self.assertEqual(self.client.post('/api/sessions/',{'workout_id':self.workout.id,'date':'2026-11-26','cycle':c.pk},format='json').status_code,400)
         self.assertEqual(self.client.post('/api/cycles/',{'name':'Invalid','start':'2026-12-01','end':'2026-11-01'},format='json').status_code,400)
+    def test_cycle_colors_and_edit_ownership(self):
+        payload={'name':'Strength block','start':'2026-11-26','end':'2026-12-15','color':'#4267aB'}
+        created=self.client.post('/api/cycles/',payload,format='json')
+        self.assertEqual(created.status_code,201,created.data)
+        self.assertEqual(created.data['color'],'#4267aB')
+        url=f"/api/cycles/{created.data['id']}/"
+        self.assertEqual(self.client.patch(url,{'color':'#ff9900'},format='json').status_code,200)
+        self.assertEqual(self.client.get(url).data['color'],'#ff9900')
+        for color in ['red','#123','#zzzzzz','url(bad)']:
+            self.assertEqual(self.client.patch(url,{'color':color},format='json').status_code,400)
+        self.assertEqual(self.client.patch(url,{'end':'2026-11-01'},format='json').status_code,400)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.patch(url,{'color':'#000000'},format='json').status_code,404)
+        self.assertEqual(Cycle.objects.create(user=self.user,name='Legacy',start='2026-11-26',end='2026-11-26').color,'#687d52')
+
     def test_login_requires_csrf(self):
         c=Client(enforce_csrf_checks=True)
         self.assertEqual(c.post('/api/auth/',{'username':'climber','password':'TestRock!8451'},content_type='application/json').status_code,403)

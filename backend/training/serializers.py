@@ -10,6 +10,7 @@ class ResultSerializer(serializers.Serializer):
     actual = serializers.CharField(max_length=200, allow_blank=True)
 
 class CycleSerializer(serializers.ModelSerializer):
+    color = serializers.RegexField(regex=r"^#[0-9a-fA-F]{6}$", required=False)
     class Meta:
         model = Cycle
         exclude = ['user']
