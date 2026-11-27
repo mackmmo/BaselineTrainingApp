@@ -1,7 +1,17 @@
 from rest_framework import serializers
 from .models import Cycle, Workout, Session, Assessment
 
+class ExerciseConfigSerializer(serializers.Serializer):
+    weight = serializers.FloatField(min_value=-99999,max_value=99999,allow_null=True,required=False)
+    unit = serializers.ChoiceField(choices=['kg','lb'],required=False)
+    sets = serializers.IntegerField(min_value=1,max_value=99999,allow_null=True,required=False)
+    reps = serializers.IntegerField(min_value=1,max_value=99999,allow_null=True,required=False)
+    hold_seconds = serializers.FloatField(min_value=0.1,max_value=99999,allow_null=True,required=False)
+    rest_seconds = serializers.FloatField(min_value=0,max_value=99999,allow_null=True,required=False)
+    notes = serializers.CharField(max_length=1000,allow_blank=True,required=False)
+
 class ExerciseSerializer(serializers.Serializer):
+    config = ExerciseConfigSerializer(required=False)
     name = serializers.CharField(max_length=120)
     target = serializers.CharField(max_length=200)
 

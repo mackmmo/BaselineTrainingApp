@@ -14,6 +14,19 @@ class TrainingTests(TestCase):
         response=self.client.post('/api/sessions/',{'workout_id':self.workout.id,'date':'2026-11-26'},format='json')
         self.assertEqual(response.status_code,201,response.data)
         return response.data['id']
+    def test_exercise_configuration_saved_and_snapshotted(self):
+        config={'weight':-5,'unit':'kg','sets':4,'reps':6,'hold_seconds':10,'rest_seconds':90,'notes':'Use pulley'}
+        response=self.client.patch(f'/api/workouts/{self.workout.id}/',{'exercises':[{'name':'Hangs','target':'Original target','config':config}]},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.data['exercises'][0]['config'],config)
+        session=self.schedule()
+        self.assertEqual(session['exercises'][0]['config'],config)
+        self.client.patch(f'/api/workouts/{self.workout.id}/',{'exercises':[{'name':'Hangs','target':'Changed','config':{**config,'weight':10}}]},format='json')
+        saved=self.client.get(f"/api/sessions/{session['id']}/").data
+        self.assertEqual(saved['exercises'][0]['config']['weight'],-5)
+        invalid=self.client.patch(f'/api/workouts/{self.workout.id}/',{'exercises':[{'name':'Hangs','target':'Target','config':{'sets':0}}]},format='json')
+        self.assertEqual(invalid.status_code,400)
+
     def test_anonymous_cannot_read_workouts(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get('/api/workouts/').status_code,403)
