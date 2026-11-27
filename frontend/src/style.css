@@ -36,3 +36,5 @@
 .exercise-howto{margin:.6rem 0;font-size:.85rem}.exercise-howto summary{cursor:pointer;font-weight:600}.exercise-howto ol{padding-left:1.3rem;line-height:1.6}.exercise-howto small{color:#666}.exercise-config-summary{font-size:.8rem;line-height:1.6;background:#e7ecdf;padding:.5rem}.workout-details fieldset{margin-top:1rem}
 
 .assessment-mode{margin-bottom:1rem}.assessment-mode button[aria-pressed=true]{background:#e7ecdf;border-color:#687d52}
+
+.bucket-chip .reorder-handle{cursor:grab;touch-action:none;user-select:none;min-width:30px;padding:.2rem .35rem;font-size:1.1rem;color:#656b5c}.bucket-chip .reorder-handle:active{cursor:grabbing}.bucket-exercise{position:relative}.bucket-exercise.insert-before:before,.bucket-exercise.insert-after:after{content:"";position:absolute;left:0;right:0;height:3px;background:#a84b1b;z-index:2;pointer-events:none}.bucket-exercise.insert-before:before{top:-2px}.bucket-exercise.insert-after:after{bottom:-2px}
