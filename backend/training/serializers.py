@@ -62,7 +62,8 @@ class AssessmentSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         def value(key):
             return attrs.get(key, getattr(self.instance, key, None))
-        for key in ['edge_mm', 'duration_seconds']:
+        required_dimensions = ['edge_mm'] if value('measurement') == 'peak_force' else ['edge_mm', 'duration_seconds']
+        for key in required_dimensions:
             if value(key) is None or value(key) <= 0:
                 raise serializers.ValidationError({key:'Must be greater than zero.'})
         if value('bodyweight') is not None and value('bodyweight') <= 0:
@@ -71,6 +72,8 @@ class AssessmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'protocol':'Force assessments require the force sensor protocol.'})
         if value('measurement') == 'ten_second' and value('duration_seconds') != 10:
             raise serializers.ValidationError({'duration_seconds':'A 10-second average must have a duration of 10 seconds.'})
+        if value('measurement') == 'peak_force':
+            attrs['duration_seconds'] = None
         paired = value('hand') == 'separate'
         fields = ['left_load', 'right_load'] if paired else ['load']
         completed = attrs.get('status', getattr(self.instance, 'status', 'completed')) == 'completed'

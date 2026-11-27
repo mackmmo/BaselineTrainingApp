@@ -38,7 +38,7 @@ class Assessment(models.Model):
     hand = models.CharField(max_length=10, choices=[(x,x) for x in ['both','left','right','separate']])
     grip = models.CharField(max_length=80)
     edge_mm = models.DecimalField(max_digits=5, decimal_places=1)
-    duration_seconds = models.DecimalField(max_digits=6, decimal_places=1)
+    duration_seconds = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
     status = models.CharField(max_length=10, default="completed", choices=[("planned","planned"),("completed","completed")])
     load = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     left_load = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)

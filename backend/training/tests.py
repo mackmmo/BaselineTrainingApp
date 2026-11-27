@@ -179,6 +179,7 @@ class AssessmentTests(TestCase):
         payload={**self.payload,'hand':'separate','measurement':'peak_force','protocol':'force_sensor','load':None,'left_load':42,'right_load':46}
         created=self.client.post('/api/assessments/',payload,format='json')
         self.assertEqual(created.status_code,201)
+        self.assertIsNone(created.data['duration_seconds'])
         self.assertEqual(created.data['left_load'],'42.00')
         self.assertEqual(created.data['right_load'],'46.00')
         url=f"/api/assessments/{created.data['id']}/"
