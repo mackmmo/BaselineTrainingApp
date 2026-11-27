@@ -19,7 +19,8 @@ class TrainingTests(TestCase):
         response=self.client.patch(f'/api/workouts/{self.workout.id}/',{'exercises':[{'name':'Hangs','target':'Original target','config':config}]},format='json')
         self.assertEqual(response.status_code,200,response.data)
         self.assertEqual(response.data['exercises'][0]['config'],config)
-        session=self.schedule()
+        session_id=self.schedule()
+        session=self.client.get(f'/api/sessions/{session_id}/').data
         self.assertEqual(session['exercises'][0]['config'],config)
         self.client.patch(f'/api/workouts/{self.workout.id}/',{'exercises':[{'name':'Hangs','target':'Changed','config':{**config,'weight':10}}]},format='json')
         saved=self.client.get(f"/api/sessions/{session['id']}/").data
