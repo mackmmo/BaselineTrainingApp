@@ -209,3 +209,17 @@ class AssessmentTests(TestCase):
         scheduled_url=f"/api/assessments/{scheduled.data['id']}/"
         self.assertEqual(self.client.patch(scheduled_url,{'status':'completed','left_load':30},format='json').status_code,400)
         self.assertEqual(self.client.patch(scheduled_url,{'status':'completed','left_load':30,'right_load':32},format='json').status_code,200)
+
+    def test_paired_schedule_without_result_fields(self):
+        payload={**self.payload,'status':'planned','protocol':'force_sensor','measurement':'ten_second','hand':'separate','duration_seconds':10}
+        payload.pop('load')
+        created=self.client.post('/api/assessments/',payload,format='json')
+        self.assertEqual(created.status_code,201,created.data)
+        self.assertIsNone(created.data['left_load'])
+        self.assertIsNone(created.data['right_load'])
+        url=f"/api/assessments/{created.data['id']}/"
+        self.assertEqual(self.client.patch(url,{'date':'2026-12-03'},format='json').status_code,200)
+        self.assertEqual(self.client.patch(url,{'status':'completed'},format='json').status_code,400)
+        completed=self.client.patch(url,{'status':'completed','left_load':31,'right_load':33},format='json')
+        self.assertEqual(completed.status_code,200,completed.data)
+        self.assertEqual(completed.data['id'],created.data['id'])
