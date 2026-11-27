@@ -72,3 +72,5 @@
  .calendar-app .calendar-panel-body{padding:1rem}
  .calendar-app .calendar-panel-body .back{display:none}
 }
+
+.next-workout{max-width:760px;margin:0 auto}.next-workout h2{margin-bottom:.5rem}.next-workout .actions{margin:1.25rem 0}.next-exercises{padding-left:1.4rem;margin:1.5rem 0 0}.next-exercises>li{padding:.9rem 0;border-top:1px solid #dedcd5}.next-exercises>li>p{margin:.4rem 0;color:#66685e;font-size:.9rem}@media(max-width:700px){nav{gap:.25rem}nav button{font-size:.8rem}.next-workout .actions .primary{flex:1;min-height:48px}}
