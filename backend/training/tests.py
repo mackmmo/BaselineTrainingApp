@@ -35,6 +35,22 @@ class TrainingTests(TestCase):
         self.assertEqual(self.client.patch(url,payload,format='json').status_code,200)
         self.assertEqual(Session.objects.get(pk=pk).status,'completed')
         self.assertEqual(self.client.patch(url,{'effort':11},format='json').status_code,400)
+    def test_delete_sessions_in_all_states_preserves_template(self):
+        for status in ['planned','in_progress','completed']:
+            pk=self.schedule()
+            Session.objects.filter(pk=pk).update(status=status,results=[{'done':True,'actual':'test'}],actual_minutes=30,effort=5)
+            self.assertEqual(self.client.delete(f'/api/sessions/{pk}/').status_code,204)
+            self.assertFalse(Session.objects.filter(pk=pk).exists())
+            self.assertTrue(Workout.objects.filter(pk=self.workout.id).exists())
+        self.assertEqual(self.client.get('/api/sessions/').data,[])
+    def test_cannot_delete_another_users_session(self):
+        pk=self.schedule()
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.delete(f'/api/sessions/{pk}/').status_code,404)
+        self.assertTrue(Session.objects.filter(pk=pk).exists())
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.delete(f'/api/sessions/{pk}/').status_code,403)
+
     def test_cycle_owner_and_dates(self):
         c=Cycle.objects.create(user=self.other,name='Private',start='2026-11-01',end='2026-12-01')
         self.assertEqual(self.client.post('/api/sessions/',{'workout_id':self.workout.id,'date':'2026-11-26','cycle':c.pk},format='json').status_code,400)
