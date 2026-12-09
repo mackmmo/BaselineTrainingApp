@@ -255,3 +255,35 @@ class TrainingGoalTests(TestCase):
         client.put('/api/training-goal/',{'name':'Other','date':'2027-05-01'},format='json')
         client.force_authenticate(user)
         self.assertEqual(client.get('/api/training-goal/').data,payload)
+
+
+class DayOrderingTests(TestCase):
+    def setUp(self):
+        from .models import Assessment
+        self.user = User.objects.create_user('ordering')
+        self.other = User.objects.create_user('ordering-other')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.session = Session.objects.create(user=self.user, date='2026-12-09', name='Strength', category='Strength', minutes=30, exercises=[{'name':'Same','target':'First','config':{'weight':10}}, {'name':'Same','target':'Second','config':{'weight':20}}], results=[{'done':True,'actual':'10kg'}, {'done':False,'actual':''}])
+        self.assessment = Assessment.objects.create(user=self.user, date='2026-12-09', protocol='force_sensor', measurement='peak_force', hand='separate', grip='Half crimp', edge_mm=20, unit='kg', status='planned')
+    def test_mixed_day_order_is_saved_and_validated_atomically(self):
+        payload = {'date':'2026-12-09','items':[f'assessment-{self.assessment.id}', f'session-{self.session.id}']}
+        self.assertEqual(self.client.put('/api/day-order/',payload,format='json').status_code,200)
+        self.assertEqual(self.client.get(f'/api/sessions/{self.session.id}/').data['position'],1)
+        self.assertEqual(self.client.get(f'/api/assessments/{self.assessment.id}/').data['position'],0)
+        for items in [[payload['items'][0]], [payload['items'][0]]*2, [payload['items'][1], 'session-99999']]:
+            self.assertEqual(self.client.put('/api/day-order/',{**payload,'items':items},format='json').status_code,400)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.position,1)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.put('/api/day-order/',payload,format='json').status_code,400)
+    def test_exercise_reorder_preserves_results_and_configuration(self):
+        url = f'/api/sessions/{self.session.id}/'
+        response = self.client.patch(url,{'exercise_order':[1,0]},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.data['exercises'][0]['config']['weight'],20)
+        self.assertEqual(response.data['results'][1],{'done':True,'actual':'10kg'})
+        for order in [[0,0], [1], [0,2]]:
+            self.assertEqual(self.client.patch(url,{'exercise_order':order},format='json').status_code,400)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.patch(url,{'exercise_order':[0,1]},format='json').status_code,404)

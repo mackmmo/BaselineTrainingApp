@@ -89,3 +89,25 @@ def training_goal(request):
     serializer.is_valid(raise_exception=True)
     serializer.save(user=request.user)
     return Response(serializer.data)
+
+
+@api_view(['PUT'])
+def day_order(request):
+    from datetime import date
+    from django.db import transaction
+    try:
+        day = date.fromisoformat(request.data.get('date', ''))
+    except (TypeError, ValueError):
+        raise ApiValidationError('Enter a valid date.')
+    items = request.data.get('items')
+    if not isinstance(items, list) or not all(isinstance(x, str) for x in items) or len(set(items)) != len(items):
+        raise ApiValidationError('Include each day activity exactly once.')
+    with transaction.atomic():
+        records = {f'{kind}-{obj.id}': obj for kind, model in [('session', Session), ('assessment', Assessment)] for obj in model.objects.select_for_update().filter(user=request.user, date=day)}
+        if set(items) != set(records):
+            raise ApiValidationError('The day changed. Refresh and try again.')
+        for position, key in enumerate(items):
+            obj = records[key]
+            obj.position = position
+            obj.save(update_fields=['position'])
+    return Response({'saved': True})

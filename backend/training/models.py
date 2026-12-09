@@ -16,6 +16,7 @@ class Workout(models.Model):
     exercises = models.JSONField(default=list)
 
 class Session(models.Model):
+    position = models.PositiveIntegerField(default=0)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     cycle = models.ForeignKey(Cycle, on_delete=models.SET_NULL, null=True, blank=True)
     date = models.DateField()
@@ -31,6 +32,7 @@ class Session(models.Model):
     notes = models.TextField(blank=True)
 
 class Assessment(models.Model):
+    position = models.PositiveIntegerField(default=0)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     cycle = models.ForeignKey(Cycle, on_delete=models.SET_NULL, null=True, blank=True)
     date = models.DateField()

@@ -53,6 +53,22 @@ class WorkoutTimerSerializer(serializers.Serializer):
         return attrs
 
 class SessionSerializer(serializers.ModelSerializer):
+    exercise_order = serializers.ListField(child=serializers.IntegerField(min_value=0), write_only=True, required=False)
+    def validate_exercise_order(self, value):
+        if not self.instance or sorted(value) != list(range(len(self.instance.exercises))):
+            raise serializers.ValidationError('Include each exercise exactly once.')
+        if self.instance.status == 'completed':
+            raise serializers.ValidationError('Completed workouts cannot be reordered.')
+        return value
+    def update(self, instance, validated_data):
+        order = validated_data.pop('exercise_order', None)
+        if order is not None:
+            if 'results' in validated_data:
+                raise serializers.ValidationError('Save results separately from reordering.')
+            validated_data['exercises'] = [instance.exercises[i] for i in order]
+            validated_data['results'] = [instance.results[i] if i < len(instance.results) else {'done': False, 'actual': ''} for i in order]
+        return super().update(instance, validated_data)
+
     timer = WorkoutTimerSerializer(required=False)
     exercises = ExerciseSerializer(many=True, read_only=True)
     results = ResultSerializer(many=True, required=False)

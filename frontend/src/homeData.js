@@ -1,4 +1,4 @@
-export function nextUnstarted(sessions){return sessions.filter(s=>s.status==='planned').sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id)[0]||null;}
+export function nextUnstarted(sessions){return sessions.filter(s=>s.status==='planned').sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id)[0]||null;}
 export function goalDays(today,date){return Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000);}
 export function forcePRs(rows){
  const groups=new Map();
