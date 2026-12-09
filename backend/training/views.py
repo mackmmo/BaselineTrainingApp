@@ -13,8 +13,8 @@ from django.views.decorators.http import require_http_methods
 from rest_framework import viewsets
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.generics import get_object_or_404
-from .models import Cycle, Workout, Session, Assessment
-from .serializers import CycleSerializer, WorkoutSerializer, SessionSerializer, AssessmentSerializer
+from .models import Cycle, Workout, Session, Assessment, TrainingGoal
+from .serializers import CycleSerializer, WorkoutSerializer, SessionSerializer, AssessmentSerializer, TrainingGoalSerializer
 
 @require_http_methods(['GET','POST','DELETE'])
 @never_cache
@@ -76,3 +76,16 @@ class SessionViewSet(OwnedViewSet):
 class AssessmentViewSet(OwnedViewSet):
     queryset = Assessment.objects.all()
     serializer_class = AssessmentSerializer
+
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+@api_view(['GET', 'PUT'])
+def training_goal(request):
+    goal = TrainingGoal.objects.filter(user=request.user).first()
+    if request.method == 'GET':
+        return Response(TrainingGoalSerializer(goal).data if goal else None)
+    serializer = TrainingGoalSerializer(goal, data=request.data)
+    serializer.is_valid(raise_exception=True)
+    serializer.save(user=request.user)
+    return Response(serializer.data)

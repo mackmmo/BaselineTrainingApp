@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Cycle, Workout, Session, Assessment
+from .models import Cycle, Workout, Session, Assessment, TrainingGoal
 
 class ExerciseConfigSerializer(serializers.Serializer):
     weight = serializers.FloatField(min_value=-99999,max_value=99999,allow_null=True,required=False)
@@ -118,3 +118,8 @@ class AssessmentSerializer(serializers.ModelSerializer):
         for key in (['load'] if paired else ['left_load', 'right_load']):
             attrs[key] = None
         return attrs
+
+class TrainingGoalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TrainingGoal
+        fields = ["name", "date"]

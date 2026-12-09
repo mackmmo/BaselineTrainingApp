@@ -236,3 +236,22 @@ class AssessmentTests(TestCase):
         completed=self.client.patch(url,{'status':'completed','left_load':31,'right_load':33},format='json')
         self.assertEqual(completed.status_code,200,completed.data)
         self.assertEqual(completed.data['id'],created.data['id'])
+
+
+class TrainingGoalTests(TestCase):
+    def test_goal_validation_persistence_and_ownership(self):
+        user=User.objects.create_user('goal-owner')
+        other=User.objects.create_user('goal-other')
+        client=APIClient()
+        self.assertEqual(client.get('/api/training-goal/').status_code,403)
+        client.force_authenticate(user)
+        self.assertIsNone(client.get('/api/training-goal/').data)
+        payload={'name':'Spring trip','date':'2027-04-01'}
+        self.assertEqual(client.put('/api/training-goal/',payload,format='json').status_code,200)
+        self.assertEqual(client.get('/api/training-goal/').data,payload)
+        self.assertEqual(client.put('/api/training-goal/',{**payload,'date':'invalid'},format='json').status_code,400)
+        client.force_authenticate(other)
+        self.assertIsNone(client.get('/api/training-goal/').data)
+        client.put('/api/training-goal/',{'name':'Other','date':'2027-05-01'},format='json')
+        client.force_authenticate(user)
+        self.assertEqual(client.get('/api/training-goal/').data,payload)

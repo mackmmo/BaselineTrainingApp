@@ -47,3 +47,8 @@ class Assessment(models.Model):
     unit = models.CharField(max_length=3, choices=[('kg','kg'),('lb','lb')])
     bodyweight = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     notes = models.CharField(max_length=1000, blank=True)
+
+class TrainingGoal(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    name = models.CharField(max_length=120)
+    date = models.DateField()
