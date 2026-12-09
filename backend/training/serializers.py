@@ -36,7 +36,24 @@ class WorkoutSerializer(serializers.ModelSerializer):
         model = Workout
         exclude = ['user']
 
+class WorkoutTimerSerializer(serializers.Serializer):
+    elapsed_ms = serializers.IntegerField(min_value=0,required=False,default=0)
+    started_at = serializers.IntegerField(min_value=0,allow_null=True,required=False,default=None)
+    stopped_at = serializers.IntegerField(min_value=0,allow_null=True,required=False,default=None)
+    running_since = serializers.IntegerField(min_value=0,allow_null=True,required=False,default=None)
+    updated_at = serializers.IntegerField(min_value=0,required=False,default=0)
+    def validate(self, attrs):
+        start, stop, running = attrs['started_at'], attrs['stopped_at'], attrs['running_since']
+        if (stop is not None or running is not None) and start is None:
+            raise serializers.ValidationError('Timer start is required.')
+        if start is not None and ((stop is not None and stop < start) or (running is not None and running < start)):
+            raise serializers.ValidationError('Timer end must follow start.')
+        if stop is not None and running is not None:
+            raise serializers.ValidationError('Timer cannot be paused and running.')
+        return attrs
+
 class SessionSerializer(serializers.ModelSerializer):
+    timer = WorkoutTimerSerializer(required=False)
     exercises = ExerciseSerializer(many=True, read_only=True)
     results = ResultSerializer(many=True, required=False)
     effort = serializers.IntegerField(min_value=1,max_value=10,allow_null=True,required=False)
@@ -55,6 +72,9 @@ class SessionSerializer(serializers.ModelSerializer):
             if results and len(results) != len(self.instance.exercises):
                 raise serializers.ValidationError('Results must match the workout exercises.')
             if attrs.get('status', self.instance.status) == 'completed':
+                timer = attrs.get('timer', self.instance.timer)
+                if timer.get('running_since') is not None:
+                    raise serializers.ValidationError({'timer':'Stop the timer before completing.'})
                 if len(results) != len(self.instance.exercises) or not all(r['done'] for r in results):
                     raise serializers.ValidationError('Finish each exercise before completing the workout.')
                 if not attrs.get('actual_minutes', self.instance.actual_minutes) or not attrs.get('effort', self.instance.effort):

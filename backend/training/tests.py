@@ -28,6 +28,19 @@ class TrainingTests(TestCase):
         invalid=self.client.patch(f'/api/workouts/{self.workout.id}/',{'exercises':[{'name':'Hangs','target':'Target','config':{'sets':0}}]},format='json')
         self.assertEqual(invalid.status_code,400)
 
+    def test_workout_timer_persists_and_requires_stop_for_completion(self):
+        session_id=self.schedule()
+        url=f'/api/sessions/{session_id}/'
+        timer={'elapsed_ms':60000,'started_at':1000,'running_since':61000,'stopped_at':None,'updated_at':61000}
+        saved=self.client.patch(url,{'timer':timer,'status':'in_progress'},format='json')
+        self.assertEqual(saved.status_code,200,saved.data)
+        self.assertEqual(self.client.get(url).data['timer'],timer)
+        payload={'results':[{'done':True,'actual':'Completed'}],'actual_minutes':2,'effort':5,'status':'completed'}
+        self.assertEqual(self.client.patch(url,payload,format='json').status_code,400)
+        stopped={**timer,'elapsed_ms':120000,'running_since':None,'stopped_at':121000,'updated_at':121000}
+        self.assertEqual(self.client.patch(url,{**payload,'timer':stopped},format='json').status_code,200)
+        self.assertEqual(self.client.patch(url,{'timer':{**stopped,'elapsed_ms':-1}},format='json').status_code,400)
+
     def test_anonymous_cannot_read_workouts(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get('/api/workouts/').status_code,403)

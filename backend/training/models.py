@@ -25,6 +25,7 @@ class Session(models.Model):
     exercises = models.JSONField(default=list)
     results = models.JSONField(default=list)
     status = models.CharField(max_length=20, default='planned', choices=[(x,x) for x in ['planned','in_progress','completed']])
+    timer = models.JSONField(default=dict, blank=True)
     actual_minutes = models.PositiveIntegerField(null=True, blank=True)
     effort = models.PositiveSmallIntegerField(null=True, blank=True)
     notes = models.TextField(blank=True)

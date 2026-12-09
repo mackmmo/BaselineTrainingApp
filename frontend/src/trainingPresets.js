@@ -14,7 +14,7 @@ function preset(id,name,group,category,minutes,equipment,source,exercises,note='
   return {id,name,group,category,minutes,equipment,source,exercises,note,sourceUrl,estimated:true};
 }
 const joint = (id,name,group,minutes,equipment,url,exercises) => preset(id,name,group,'Recovery',minutes,equipment,'AAOS conditioning · selected exercises; editable session',exercises,jointNote,url);
-export const trainingPresets = [
+const combinedPresets = [
   preset('lockoff-supported','Lock-off · feet supported','Shoulder','Recovery',5,'Pull-up bar or large jugs; stable foot support',archive+' · sub-max lock-off warm-up; effort adapted',
     [ex('Feet-supported lock-off','3 × 30s · 30s rest · elbow angle 90–120° (180° = straight) · keep feet supported, pull gently; stop if painful')],jointNote),
   preset('lockoff-90','Isometric lock-off · 90°','Shoulder','Recovery',5,'Pull-up bar or large jugs; foot support or pulley','Baseline archive · Ddbf7d8a1e0 · 30s hold; sets, rest and assistance adapted',
@@ -58,7 +58,7 @@ export const trainingPresets = [
   joint('shoulder-row','Shoulder rows · band','Shoulder',15,'Resistance band, secure anchor',shoulder,
     [ex('Standing row','3 × 8 · elbows close to torso · controlled pull and return · pain-free range')]),
   preset('shoulder-scap','Scapular pull-ups','Shoulder','Recovery',20,'Bar or jugs; assistance if needed','Baseline archive · Ddbf7d8a1e0 · load removed, rest adapted',
-    [ex('Warm-up','5–10 min easy movement; use your usual shoulder warm-up'),ex('Scapular pull-up','2 easy warm-up sets × 8, then 3 × 8 · 60–90s rest · use assistance for control; stop if painful')],jointNote),
+    [ex('Warm-up','5–10 min easy movement; use your usual shoulder warm-up'),ex('Scapular pull-up','3 × 8 · 60–90s rest · use assistance for control; stop if painful')],jointNote),
   preset('shoulder-iyt','IYT · shoulder control','Shoulder','Recovery',15,'Light weights or suitable suspension setup','Send Ready Exercises.xlsx · Exercises A7:D7 · equipment adaptation',
     [ex('Warm-up','5–10 min easy movement; use your usual shoulder warm-up'),ex('IYT','2 × 20 of your familiar IYT sequence · 60s rest · light resistance, controlled movement; stop if painful')],jointNote),
   joint('knee-squat','Knee · half squats','Knee',15,'Chair or wall for balance',knee,
@@ -84,3 +84,8 @@ export const trainingPresets = [
   preset('campus-reverse','Campus · reverse ladders on jugs','Campus board','Strength',25,'Campus board with jug rungs',archive+' · campus table; sequence adapted',
     [campusWarm,ex('Slow reverse ladder','2 controlled descending sequences on jugs · 2 min rest · record starting/ending rung and leading hand')],campusNote),
 ];
+
+// Warm-ups are explicit library choices, never prepended to exercise presets.
+const isWarmup=x=>/warm[ -]?up/i.test(x.name);
+const warmups=[...new Map(combinedPresets.flatMap(p=>p.exercises.filter(isWarmup).map(x=>({...x,name:x.name==='Warm-up'?`${p.group} warm-up`:x.name}))).map(x=>[x.target,x])).values()];
+export const trainingPresets=[...combinedPresets.map(p=>({...p,exercises:p.exercises.filter(x=>!isWarmup(x))})),...warmups.map((x,i)=>({id:`warmup-${i}`,name:x.name==='Warm-up'?`Warm-up · ${i+1}`:x.name,group:'Warm-up',category:'Recovery',minutes:10,source:'Baseline exercise library · optional warm-up',exercises:[x]}))];
