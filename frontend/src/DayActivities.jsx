@@ -1,5 +1,5 @@
 import React from 'react';
-import {ExerciseInfo} from './ExerciseInfo';
+import {SessionExercises} from './SessionExercises';
 import {protocols, hands, measurements, assessmentResult} from './Assessments';
 import {dayActivities, moveItem} from './dayOrder';
 
@@ -23,10 +23,7 @@ export function DayActivities({sessions, assessments, date, cycleId, busy, onBeg
     <div className="card-top"><span className="eyebrow">{kind === 'session' ? s.category : 'Assessment'}</span><MoveControls name={kind === 'session' ? s.name : protocols[s.protocol]} index={index} count={visible.length} busy={busy} onMove={to => moveActivity(index, to)}/></div>
     {kind === 'session' ? <>
       <h3>{s.name}</h3><p className="mono">{s.minutes} MIN · {s.exercises.length} EXERCISES</p>
-      <ul className="day-exercise-list">{s.exercises.map((exercise, i) => <li key={`${s.id}-${i}-${exercise.name}`}>
-        <div className="day-exercise-row"><details><summary>{exercise.name}</summary><p>{exercise.target}</p><ExerciseInfo exercise={exercise} showConfig/></details>
-        {s.status !== 'completed' && <MoveControls name={exercise.name} index={i} count={s.exercises.length} busy={busy} onMove={to => onExerciseOrder(s, moveItem(s.exercises.map((_,j) => j), i, to))}/>}</div>
-      </li>)}</ul>
+      <SessionExercises session={s} busy={busy} onReorder={onExerciseOrder}/>
       <button className="primary" disabled={busy} onClick={() => onBegin(s)}>{s.status === 'completed' ? 'View results' : s.status === 'in_progress' ? 'Resume' : 'Start'}</button>
       <button className="text-button danger" disabled={busy} onClick={() => onDelete(s)}>Delete session</button>
     </> : <>
