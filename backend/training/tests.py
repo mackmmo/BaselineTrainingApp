@@ -287,3 +287,61 @@ class DayOrderingTests(TestCase):
             self.assertEqual(self.client.patch(url,{'exercise_order':order},format='json').status_code,400)
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.patch(url,{'exercise_order':[0,1]},format='json').status_code,404)
+
+
+class SessionStructureTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('structure')
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.template = Workout.objects.create(user=self.user,name='Strength',category='Strength',minutes=30,exercises=[{'name':'Pull-up','target':'5 reps','config':{'weight':5}}, {'name':'Push-up','target':'10 reps'}])
+        created = self.client.post('/api/sessions/',{'workout_id':self.template.id,'date':'2026-12-10'},format='json')
+        self.assertEqual(created.status_code,201,created.data)
+        self.session = created.data
+        self.url = f"/api/sessions/{self.session['id']}/"
+
+    def test_multiple_workouts_drop_preserves_results_and_template(self):
+        added = self.client.post(self.url+'workouts/',{'operation':'add','workout_id':self.template.id},format='json')
+        self.assertEqual(added.status_code,200,added.data)
+        self.assertEqual(len(added.data['workouts']),2)
+        self.assertEqual(len(added.data['exercises']),4)
+        self.assertEqual(len({e['id'] for e in added.data['exercises']}),4)
+        first, second = added.data['workouts']
+        results = [{'done':True,'actual':'5 at +5kg'}]+[{'done':False,'actual':''} for _ in range(3)]
+        self.assertEqual(self.client.patch(self.url,{'results':results,'status':'in_progress'},format='json').status_code,200)
+        dropped = self.client.post(self.url+'workouts/',{'operation':'drop','id':first['id']},format='json')
+        self.assertEqual(dropped.status_code,200,dropped.data)
+        self.assertTrue(dropped.data['workouts'][0]['dropped'])
+        self.assertEqual(dropped.data['workouts'][0]['results'][0],results[0])
+        self.assertEqual(len(dropped.data['exercises']),2)
+        self.assertEqual(dropped.data['exercises'][0]['workout_id'],second['id'])
+        self.assertFalse(any(r['done'] for r in dropped.data['results']))
+        done = self.client.patch(self.url,{'status':'completed','results':[{'done':True,'actual':'ok'}]*2,'actual_minutes':30,'effort':6},format='json')
+        self.assertEqual(done.status_code,200,done.data)
+        self.assertEqual(self.client.post(self.url+'workouts/',{'operation':'add','workout_id':self.template.id},format='json').status_code,400)
+        self.template.refresh_from_db()
+        self.assertEqual(len(self.template.exercises),2)
+
+    def test_delete_middle_exercise_keeps_result_alignment_and_ids(self):
+        self.client.patch(self.url,{'results':[{'done':True,'actual':'first'},{'done':False,'actual':'second'}]},format='json')
+        kept_id = self.session['exercises'][1]['id']
+        deleted = self.client.patch(self.url,{'delete_exercise':0},format='json')
+        self.assertEqual(deleted.status_code,200,deleted.data)
+        self.assertEqual(deleted.data['exercises'][0]['id'],kept_id)
+        self.assertEqual(deleted.data['results'],[{'done':False,'actual':'second'}])
+        self.assertEqual(self.client.patch(self.url,{'delete_exercise':9},format='json').status_code,400)
+        last = self.client.patch(self.url,{'delete_exercise':0},format='json')
+        self.assertEqual(last.status_code,200,last.data)
+        self.assertEqual(last.data['exercises'],[])
+        self.assertEqual(self.client.get(self.url).data['exercises'],[])
+
+    def test_ownership_and_cross_workout_reorder(self):
+        self.client.post(self.url+'workouts/',{'operation':'add','workout_id':self.template.id},format='json')
+        self.assertEqual(self.client.patch(self.url,{'exercise_order':[0,2,1,3]},format='json').status_code,400)
+        self.assertEqual(self.client.patch(self.url,{'exercise_order':[1,0,3,2]},format='json').status_code,200)
+        other=User.objects.create_user('structure-other')
+        private=Workout.objects.create(user=other,name='Private',category='Strength',minutes=20,exercises=self.template.exercises)
+        self.assertEqual(self.client.post(self.url+'workouts/',{'operation':'add','workout_id':private.id},format='json').status_code,404)
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.patch(self.url,{'delete_exercise':0},format='json').status_code,404)
+        self.assertEqual(self.client.post(self.url+'workouts/',{'operation':'drop','id':self.session['workouts'][0]['id']},format='json').status_code,404)

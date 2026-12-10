@@ -10,7 +10,7 @@ function MoveControls({name, index, count, busy, onMove}) {
   </span>;
 }
 
-export function DayActivities({sessions, assessments, date, cycleId, busy, onBegin, onDelete, onAssessment, onDeleteAssessment, onReorder, onExerciseOrder}) {
+export function DayActivities({sessions, assessments, date, cycleId, busy, onBegin, onDelete, onAssessment, onDeleteAssessment, onReorder, onExerciseOrder, onDeleteExercise, workouts, onWorkouts}) {
   const all = dayActivities(sessions, assessments, date);
   const visible = all.filter(x => !cycleId || x.record.cycle === Number(cycleId));
   function moveActivity(index, to) {
@@ -23,8 +23,8 @@ export function DayActivities({sessions, assessments, date, cycleId, busy, onBeg
     <div className="card-top"><span className="eyebrow">{kind === 'session' ? s.category : 'Assessment'}</span><MoveControls name={kind === 'session' ? s.name : protocols[s.protocol]} index={index} count={visible.length} busy={busy} onMove={to => moveActivity(index, to)}/></div>
     {kind === 'session' ? <>
       <h3>{s.name}</h3><p className="mono">{s.minutes} MIN · {s.exercises.length} EXERCISES</p>
-      <SessionExercises session={s} busy={busy} onReorder={onExerciseOrder}/>
-      <button className="primary" disabled={busy} onClick={() => onBegin(s)}>{s.status === 'completed' ? 'View results' : s.status === 'in_progress' ? 'Resume' : 'Start'}</button>
+      <SessionExercises session={s} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>
+      <button className="primary" disabled={busy||(s.status==='planned'&&!s.exercises.length)} onClick={() => onBegin(s)}>{s.status === 'completed' ? 'View results' : s.status === 'in_progress' ? 'Resume' : 'Start'}</button>
       <button className="text-button danger" disabled={busy} onClick={() => onDelete(s)}>Delete session</button>
     </> : <>
       <details className="day-assessment-details"><summary>{protocols[s.protocol]} · {measurements[s.measurement] || 'Custom'}</summary>

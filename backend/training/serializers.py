@@ -53,6 +53,15 @@ class WorkoutTimerSerializer(serializers.Serializer):
         return attrs
 
 class SessionSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=120, required=False)
+    delete_exercise = serializers.IntegerField(min_value=0, write_only=True, required=False)
+    def validate_delete_exercise(self, value):
+        if not self.instance or value >= len(self.instance.exercises):
+            raise serializers.ValidationError('Exercise no longer exists. Refresh and try again.')
+        if self.instance.status == 'completed':
+            raise serializers.ValidationError('Completed sessions cannot be edited.')
+        return value
+
     exercise_order = serializers.ListField(child=serializers.IntegerField(min_value=0), write_only=True, required=False)
     def validate_exercise_order(self, value):
         if not self.instance or sorted(value) != list(range(len(self.instance.exercises))):
@@ -60,14 +69,51 @@ class SessionSerializer(serializers.ModelSerializer):
         if self.instance.status == 'completed':
             raise serializers.ValidationError('Completed workouts cannot be reordered.')
         return value
+    def to_representation(self, instance):
+        from .session_structure import blocks_for
+        data = super().to_representation(instance)
+        blocks = blocks_for(instance)
+        data['workouts'] = [{'id': b.id, 'name': b.name, 'category': b.category, 'minutes': b.minutes, 'dropped': b.dropped, 'exercises': b.exercises, 'results': b.results} for b in blocks]
+        data['exercises'] = [{**e, 'workout_id': b.id, 'workout_name': b.name} for b in blocks if not b.dropped for e in b.exercises]
+        return data
+
     def update(self, instance, validated_data):
-        order = validated_data.pop('exercise_order', None)
-        if order is not None:
-            if 'results' in validated_data:
+        from django.db import transaction
+        from .session_structure import blocks_for, project
+        with transaction.atomic():
+            instance = Session.objects.select_for_update().get(pk=instance.pk)
+            blocks = blocks_for(instance)
+            live = [b for b in blocks if not b.dropped]
+            entries = [(b, i) for b in live for i in range(len(b.exercises))]
+            deleted = validated_data.pop('delete_exercise', None)
+            order = validated_data.pop('exercise_order', None)
+            if deleted is not None and order is not None:
+                raise serializers.ValidationError('Delete and reorder separately.')
+            incoming = validated_data.get('results', instance.results)
+            if order is not None and 'results' in validated_data:
                 raise serializers.ValidationError('Save results separately from reordering.')
-            validated_data['exercises'] = [instance.exercises[i] for i in order]
-            validated_data['results'] = [instance.results[i] if i < len(instance.results) else {'done': False, 'actual': ''} for i in order]
-        return super().update(instance, validated_data)
+            if deleted is not None and deleted >= len(entries):
+                raise serializers.ValidationError('Session changed. Refresh and try again.')
+            if order is not None:
+                if sorted(order) != list(range(len(entries))) or [entries[i][0].id for i in order] != [b.id for b, _ in entries]:
+                    raise serializers.ValidationError('Reorder exercises within their workout.')
+            for b in live:
+                b.results = [incoming[j] if j < len(incoming) else {'done': False, 'actual': ''} for j,(owner,_) in enumerate(entries) if owner.id == b.id]
+            if deleted is not None:
+                block, index = entries[deleted]
+                block.exercises.pop(index)
+                block.results.pop(index)
+            if order is not None:
+                for b in live:
+                    indices = [entries[i][1] for i in order if entries[i][0].id == b.id]
+                    b.exercises = [b.exercises[i] for i in indices]
+                    b.results = [b.results[i] for i in indices]
+            for b in live:
+                b.save(update_fields=['exercises', 'results'])
+            validated_data.pop('results', None)
+            instance = super().update(instance, validated_data)
+            project(instance, blocks)
+            return instance
 
     timer = WorkoutTimerSerializer(required=False)
     exercises = ExerciseSerializer(many=True, read_only=True)
@@ -77,7 +123,7 @@ class SessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Session
         exclude = ['user']
-        read_only_fields = ['name','category','minutes','exercises']
+        read_only_fields = ['category','minutes','exercises']
     def validate_cycle(self, value):
         if value and value.user_id != self.context['request'].user.id:
             raise serializers.ValidationError('Invalid cycle.')

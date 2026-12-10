@@ -54,3 +54,18 @@ class TrainingGoal(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=120)
     date = models.DateField()
+
+
+class SessionWorkout(models.Model):
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='workout_blocks')
+    source = models.ForeignKey(Workout, null=True, blank=True, on_delete=models.SET_NULL)
+    position = models.PositiveIntegerField(default=0)
+    name = models.CharField(max_length=120)
+    category = models.CharField(max_length=20)
+    minutes = models.PositiveIntegerField(default=45)
+    dropped = models.BooleanField(default=False)
+    exercises = models.JSONField(default=list)
+    results = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ['position', 'id']

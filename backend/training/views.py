@@ -11,6 +11,7 @@ from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.http import require_http_methods
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.generics import get_object_or_404
 from .models import Cycle, Workout, Session, Assessment, TrainingGoal
@@ -71,7 +72,40 @@ class SessionViewSet(OwnedViewSet):
         if not isinstance(workout_id,int):
             raise ApiValidationError('Select a workout.')
         workout = get_object_or_404(Workout,pk=workout_id,user=self.request.user)
-        serializer.save(user=self.request.user,name=workout.name,category=workout.category,minutes=workout.minutes,exercises=workout.exercises,results=[],status='planned',actual_minutes=None,effort=None)
+        from django.db import transaction
+        from .session_structure import snapshot, project
+        with transaction.atomic():
+            session = serializer.save(user=self.request.user,name=workout.name,category=workout.category,minutes=workout.minutes,exercises=workout.exercises,results=[],status='planned',actual_minutes=None,effort=None)
+            block = snapshot(session, workout)
+            project(session, [block])
+
+    @action(detail=True, methods=['post'], url_path='workouts')
+    def edit_workouts(self, request, pk=None):
+        from django.db import transaction
+        from .session_structure import blocks_for, snapshot, project
+        with transaction.atomic():
+            session = get_object_or_404(Session.objects.select_for_update(), pk=pk, user=request.user)
+            if session.status == 'completed':
+                raise ApiValidationError('Completed sessions cannot be edited.')
+            blocks = blocks_for(session)
+            operation = request.data.get('operation')
+            if operation == 'add':
+                workout_id = request.data.get('workout_id')
+                if type(workout_id) is not int:
+                    raise ApiValidationError('Select a workout.')
+                workout = get_object_or_404(Workout, pk=workout_id, user=request.user)
+                blocks.append(snapshot(session, workout, len(blocks)))
+            elif operation == 'drop':
+                block = next((b for b in blocks if b.id == request.data.get('id')), None)
+                if block is None:
+                    raise ApiValidationError('Workout not found in this session.')
+                block.dropped = True
+                block.save(update_fields=['dropped'])
+            else:
+                raise ApiValidationError('Choose add or drop.')
+            project(session, blocks)
+            return Response(self.get_serializer(session).data)
+
 
 class AssessmentViewSet(OwnedViewSet):
     queryset = Assessment.objects.all()
