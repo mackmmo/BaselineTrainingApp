@@ -1,3 +1,4 @@
+import {presetActivity} from './activityTypes.js';
 // Generic exercise definitions only. No athlete rows or individualized loads.
 const workbook = 'Send Ready Exercises.xlsx · Exercises';
 import {trainingPresets} from './trainingPresets.js';
@@ -12,4 +13,4 @@ const basePresets = [
   {id:'power-pull',name:'Power pull-ups',category:'Strength',minutes:20,estimated:true,source:workbook+' · G6:J6',description:'A pulling block to adapt to your session. Percentages refer to the source’s perceived intensity.',exercises:[{name:'Power pull-ups',target:'5 × 5 · 60% perceived intensity · 1 minute rest'}]}
 ];
 
-export const presets = [...basePresets.map((p,i)=>({...p,group:i<4?'Climbing':'General strength'})),...trainingPresets];
+export const presets = [...basePresets.map((p,i)=>({...p,group:i<4?'Climbing':'General strength'})),...trainingPresets].map(p=>({...p,exercises:p.exercises.map(e=>({...e,activity:e.activity||presetActivity(p)}))}));

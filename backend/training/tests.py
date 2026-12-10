@@ -34,7 +34,7 @@ class TrainingTests(TestCase):
         timer={'elapsed_ms':60000,'started_at':1000,'running_since':61000,'stopped_at':None,'updated_at':61000}
         saved=self.client.patch(url,{'timer':timer,'status':'in_progress'},format='json')
         self.assertEqual(saved.status_code,200,saved.data)
-        self.assertEqual(self.client.get(url).data['timer'],timer)
+        self.assertEqual(self.client.get(url).data['timer'],{**timer,'exercise_id':None})
         payload={'results':[{'done':True,'actual':'Completed'}],'actual_minutes':2,'effort':5,'status':'completed'}
         self.assertEqual(self.client.patch(url,payload,format='json').status_code,400)
         stopped={**timer,'elapsed_ms':120000,'running_since':None,'stopped_at':121000,'updated_at':121000}
@@ -365,3 +365,61 @@ class DashboardPreferenceTests(TestCase):
         self.assertEqual(client.get(url).data,payload)
         client.force_authenticate(other)
         self.assertIsNone(client.get(url).data)
+
+class AnalyticsStorageTests(TestCase):
+    def setUp(self):
+        self.user=User.objects.create_user('analytics',password='test-only-password')
+        self.client=APIClient()
+        self.client.force_authenticate(self.user)
+
+    def test_chart_layout_round_trip(self):
+        keys=['next','upcoming','progress','summary','goal','prs','history']
+        settings={'period':'month','start':None,'end':None,'order':keys,'visible':keys,'charts':[{'id':'time','title':'Training time','metric':'time','group':'workout','type':'pie'}],'layout':['summary','chart:time'],'widths':{'summary':'half','chart:time':'half'}}
+        response=self.client.put('/api/dashboard-preferences/',settings,format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(self.client.get('/api/dashboard-preferences/').data,settings)
+        self.client.force_authenticate(User.objects.create_user('separate'))
+        self.assertIsNone(self.client.get('/api/dashboard-preferences/').data)
+
+    def test_exercise_allocation_round_trip(self):
+        w=Workout.objects.create(user=self.user,name='PT',category='Recovery',minutes=20,exercises=[{'name':'Shoulder','target':'3 sets'}])
+        s=self.client.post('/api/sessions/',{'workout_id':w.id,'date':'2026-12-10'},format='json').data
+        eid=s['exercises'][0]['id']
+        timer={'elapsed_ms':60000,'started_at':1000,'stopped_at':61000,'running_since':None,'updated_at':61000,'exercise_id':None,'exercise_anchor_ms':60000,'exercise_ms':{eid:60000}}
+        response=self.client.patch(f"/api/sessions/{s['id']}/",{'timer':timer},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.data['timer'],timer)
+        timer['exercise_ms'][eid]=-1
+        self.assertEqual(self.client.patch(f"/api/sessions/{s['id']}/",{'timer':timer},format='json').status_code,400)
+
+    def test_activity_snapshot_and_completed_session_reclassification(self):
+        response=self.client.post('/api/workouts/',{'name':'Mixed','category':'Strength','minutes':20,'exercises':[{'name':'Hangs','target':'3 sets','activity':'hangboarding'}]},format='json')
+        self.assertEqual(response.status_code,201,response.data)
+        w=response.data
+        session=self.client.post('/api/sessions/',{'workout_id':w['id'],'date':'2026-12-10'},format='json').data
+        exercise=session['exercises'][0]
+        self.assertEqual(exercise['activity'],'hangboarding')
+        timer={'exercise_ms':{exercise['id']:60000}}
+        Session.objects.filter(id=session['id']).update(status='completed',timer=timer)
+        url=f"/api/sessions/{session['id']}/workouts/"
+        change={'operation':'classify','exercise_id':exercise['id'],'activity':'physical_therapy'}
+        changed=self.client.post(url,change,format='json')
+        self.assertEqual(changed.status_code,200,changed.data)
+        self.assertEqual(changed.data['exercises'][0]['activity'],'physical_therapy')
+        self.assertEqual(changed.data['timer']['exercise_ms'],timer['exercise_ms'])
+        self.assertEqual(self.client.get(f"/api/workouts/{w['id']}/").data['exercises'][0]['activity'],'hangboarding')
+        self.assertEqual(self.client.post(url,{**change,'activity':'invalid'},format='json').status_code,400)
+        self.client.force_authenticate(User.objects.create_user('outsider'))
+        self.assertEqual(self.client.post(url,change,format='json').status_code,404)
+
+    def test_activity_backfill_uses_exact_matches_and_preserves_overrides(self):
+        from importlib import import_module
+        from django.apps import apps
+        from django.db import connection
+        from types import SimpleNamespace
+        migration=import_module('training.migrations.0013_exercise_activities')
+        (name,target),activity=next(iter(migration.KNOWN.items()))
+        w=Workout.objects.create(user=self.user,name='Old',category='Strength',exercises=[{'name':name,'target':target},{'name':name,'target':'custom target'},{'name':name,'target':target,'activity':'recovery'}])
+        migration.classify(apps,SimpleNamespace(connection=connection))
+        w.refresh_from_db()
+        self.assertEqual([e['activity'] for e in w.exercises],[activity,'unclassified','recovery'])

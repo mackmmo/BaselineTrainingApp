@@ -1,3 +1,4 @@
+from .activities import ACTIVITIES
 from rest_framework import serializers
 from .models import Cycle, Workout, Session, Assessment, TrainingGoal
 
@@ -11,6 +12,7 @@ class ExerciseConfigSerializer(serializers.Serializer):
     notes = serializers.CharField(max_length=1000,allow_blank=True,required=False)
 
 class ExerciseSerializer(serializers.Serializer):
+    activity = serializers.ChoiceField(choices=ACTIVITIES, required=False)
     config = ExerciseConfigSerializer(required=False)
     name = serializers.CharField(max_length=120)
     target = serializers.CharField(max_length=200)
@@ -37,6 +39,10 @@ class WorkoutSerializer(serializers.ModelSerializer):
         exclude = ['user']
 
 class WorkoutTimerSerializer(serializers.Serializer):
+    exercise_ms = serializers.DictField(child=serializers.IntegerField(min_value=0), required=False)
+    exercise_id = serializers.CharField(max_length=100, allow_null=True, required=False)
+    exercise_anchor_ms = serializers.IntegerField(min_value=0, required=False)
+
     elapsed_ms = serializers.IntegerField(min_value=0,required=False,default=0)
     started_at = serializers.IntegerField(min_value=0,allow_null=True,required=False,default=None)
     stopped_at = serializers.IntegerField(min_value=0,allow_null=True,required=False,default=None)
@@ -187,7 +193,18 @@ class TrainingGoalSerializer(serializers.ModelSerializer):
         fields = ["name", "date"]
 
 
+class AnalyticsChartSerializer(serializers.Serializer):
+    id = serializers.CharField(max_length=100)
+    title = serializers.CharField(max_length=120)
+    metric = serializers.ChoiceField(choices=['time','sessions','rpe'])
+    group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
+    type = serializers.ChoiceField(choices=['bar','pie','line'])
+
 class DashboardSettingsSerializer(serializers.Serializer):
+    layout = serializers.ListField(child=serializers.CharField(max_length=120), max_length=19, required=False)
+    widths = serializers.DictField(child=serializers.ChoiceField(choices=['half','full']), required=False)
+
+    charts = AnalyticsChartSerializer(many=True, required=False, max_length=12)
     period = serializers.ChoiceField(choices=['week','month','28days','all','custom'])
     start = serializers.DateField(allow_null=True)
     end = serializers.DateField(allow_null=True)

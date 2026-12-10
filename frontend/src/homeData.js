@@ -14,3 +14,9 @@ export function forcePRs(rows){
  }
  return [...groups.values()].sort((a,b)=>a.label.localeCompare(b.label));
 }
+
+export function upcomingWeek(sessions,today){
+ const end=new Date(today+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+6);
+ const through=end.toISOString().slice(0,10);
+ return sessions.filter(s=>s.status==='planned'&&s.date>=today&&s.date<=through).sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id);
+}

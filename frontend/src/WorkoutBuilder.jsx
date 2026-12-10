@@ -1,53 +1,94 @@
-import React,{useState,useRef,useEffect} from 'react';
+import React,{useState} from 'react';
+import {Plus, X, ChevronUp, ChevronDown} from 'lucide-react';
+import {Button} from './components/ui/button';
+import {Card} from './components/ui/card';
+import {Badge} from './components/ui/badge';
+import {ScrollArea} from './components/ui/scroll-area';
+import {AppLabel,AppInput,AppSelect,AppAlert} from './components/app-ui';
+import {confirmAction} from './components/ConfirmHost';
 import {presets} from './presets';
 import {api} from './api';
-import {reorderExercises} from './reorderExercises';
 import {WorkoutDetails} from './WorkoutDetails';
-const makeBucket=()=>({key:crypto.randomUUID(),name:'',category:'Strength',minutes:45,exercises:[]});
+import {Popover,PopoverTrigger,PopoverContent} from './components/ui/popover';
+import {moveItem} from './dayOrder';
+import {configSummary} from './exerciseGuidance';
+
+const newWorkout=()=>({name:'',category:'Strength',minutes:45,exercises:[]});
 const allExercises=presets.flatMap(p=>p.exercises.map((x,i)=>({...x,key:`${p.id}-${i}`,variant:p.name,group:p.group,note:p.note,source:p.source})));
 const library=allExercises.filter((x,i,all)=>all.findIndex(y=>y.name===x.name&&y.target===x.target&&y.group===x.group)===i);
-export function WorkoutBuilder({workouts,refresh,onSchedule}){
-  const [buckets,setBuckets]=useState(()=>[makeBucket()]);
-  const [details,setDetails]=useState(null);
-  const [dragging,setDragging]=useState(null);
-  const drag=useRef(null),suppressClick=useRef(false),bucketRail=useRef(null);
-  function startDrag(e,exercise,bucketKey=null,index=null){if(e.button!==0||busy)return;suppressClick.current=false;drag.current={exercise,bucketKey,index,x:e.clientX,y:e.clientY,latestX:e.clientX,latestY:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId);}
-  function dropTarget(x,y,d){
-    const bucket=document.elementFromPoint(x,y)?.closest('[data-bucket-key]');
-    if(!bucket||(d.bucketKey&&bucket.dataset.bucketKey!==d.bucketKey))return {};
-    const rows=[...bucket.querySelectorAll('[data-exercise-index]')];
-    const before=rows.findIndex(row=>{const rect=row.getBoundingClientRect();return y<rect.top+rect.height/2;});
-    return {over:bucket.dataset.bucketKey,insertion:before<0?rows.length:before};
-  }
-  function moveDrag(e){const d=drag.current;if(!d)return;d.latestX=e.clientX;d.latestY=e.clientY;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>8)d.moved=true;if(d.moved)setDragging({name:d.exercise.name,x:e.clientX,y:e.clientY,...dropTarget(e.clientX,e.clientY,d)});}
-  function cancelDrag(){drag.current=null;setDragging(null);suppressClick.current=true;}
-  function finishDrag(e){const d=drag.current;if(!d)return;drag.current=null;setDragging(null);suppressClick.current=d.moved;if(!d.moved)return;
-    const {over,insertion}=dropTarget(e.clientX,e.clientY,d);if(!over)return;
-    setBuckets(bs=>bs.map(b=>{if(b.key!==over)return b;if(d.bucketKey){const exercises=reorderExercises(b.exercises,d.index,insertion);return exercises===b.exercises?b:{...b,dirty:true,exercises};}return {...b,dirty:true,exercises:[...b.exercises,{name:d.exercise.name,target:d.exercise.target}]};}));setSelected(over);
-  }
-  useEffect(()=>{if(!dragging)return;const cancel=e=>{if(e.key==='Escape')cancelDrag();};window.addEventListener('keydown',cancel);return()=>window.removeEventListener('keydown',cancel);},[!!dragging]);
+const groups=['All',...new Set(library.map(x=>x.group))];
 
+export function WorkoutBuilder({workouts,refresh}){
+ const [draft,setDraft]=useState(newWorkout),[dirty,setDirty]=useState(false),[group,setGroup]=useState('All'),[details,setDetails]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [pickerOpen,setPickerOpen]=useState(false);
+ const visible=library.filter(x=>group==='All'||x.group===group);
+ function update(patch){setDraft(d=>({...d,...patch}));setDirty(true);setMessage('');}
+ async function open(workout){
+  if(busy)return;
+  setPickerOpen(false);
+  if(workout&&workout.id===draft.id)return;
+  if(dirty&&!(await confirmAction('Discard unsaved workout changes?')))return;
+  setDraft(workout?structuredClone(workout):newWorkout());setDirty(false);setDetails(null);setError('');setMessage('');
+ }
+ function add(exercise){update({exercises:[...draft.exercises,{name:exercise.name,target:exercise.target,activity:exercise.activity||'unclassified',...(exercise.config?{config:structuredClone(exercise.config)}:{})}]});}
+ async function save(e){
+  e.preventDefault();setBusy(true);setError('');setMessage('');
+  try{
+   const saved=await api(draft.id?`workouts/${draft.id}/`:'workouts/',draft.id?'PUT':'POST',{name:draft.name.trim(),category:draft.category,minutes:Number(draft.minutes),exercises:draft.exercises});
+   setDraft(saved);setDirty(false);setMessage('Workout saved.');await refresh();
+  }catch(e){setError(e.message);}finally{setBusy(false);}
+ }
+ return <section className="workout-workspace" aria-label="Workout management">
+  <div className="page-heading workout-page-heading"><h1>Workouts</h1><div role="group" aria-label="Workout actions" className="flex flex-wrap items-center gap-2">
+      <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+       <PopoverTrigger asChild><Button type="button" variant="outline" size="sm" disabled={busy}>Saved workouts</Button></PopoverTrigger>
+       <PopoverContent side="bottom" align="end" className="workout-picker w-80 max-w-[calc(100vw-2rem)] p-0" aria-label="Saved workouts">
+        <div className="workout-pane-heading"><h3>Saved workouts</h3><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>open(null)}><Plus className="size-3.5"/>New</Button></div>
+        <ScrollArea className="h-64" aria-label="Saved workout list">
+         {workouts.length?<ul className="workout-saved-rows">{workouts.map(workout=><li key={workout.id}><Button type="button" variant="ghost" disabled={busy} aria-pressed={draft.id===workout.id} className="h-auto w-full justify-start whitespace-normal rounded-none px-3 py-3 text-left data-[selected=true]:bg-accent" data-selected={draft.id===workout.id} onClick={()=>open(workout)}><span><strong className="block text-sm font-medium">{workout.name}</strong><small className="block text-xs text-muted-foreground">{workout.exercises.length} {workout.exercises.length===1?'exercise':'exercises'} · {workout.minutes} min</small></span></Button></li>)}</ul>:<p className="workout-empty">No saved workouts.</p>}
+        </ScrollArea>
+       </PopoverContent>
+      </Popover>
+   <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>setDetails({exercise:{name:'',target:''},editing:true,creating:true})}><Plus className="size-3.5"/>Create custom exercise</Button>
+  </div></div>
+  {error&&<AppAlert>{error}</AppAlert>}
+  <div className="workout-columns">
+   <Card className="workout-library-pane gap-0 rounded-lg p-0 shadow-none">
+    <div className="workout-pane-heading"><h2>Exercises</h2><span className="text-xs text-muted-foreground">{visible.length}</span></div>
+    <div className="workout-filter"><AppLabel>Category<AppSelect value={group} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g}>{g}</option>)}</AppSelect></AppLabel></div>
+    <ScrollArea className="workout-library-scroll" aria-label="Exercise library">
+     <ul className="workout-library-rows">{visible.map(exercise=><li key={exercise.key}>
+      <Button type="button" variant="ghost" className="workout-library-name h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-none px-3 py-2 text-left" onClick={()=>setDetails({exercise})} aria-label={`Inspect ${exercise.name} · ${exercise.variant}`}><span><strong>{exercise.name}</strong><small>{exercise.variant}</small></span></Button>
+      <Button type="button" size="icon-sm" variant="ghost" disabled={busy} aria-label={`Add ${exercise.name} · ${exercise.variant}`} onClick={()=>add(exercise)}><Plus className="size-4"/></Button>
+     </li>)}</ul>
+    </ScrollArea>
+   </Card>
+   <Card as="form" className="workout-editor-pane gap-0 rounded-lg p-0 shadow-none" onSubmit={save}>
+    <div className="workout-pane-heading"><h2>{draft.id?'Edit workout':'New workout'}</h2><Badge variant="secondary">{dirty?'Unsaved':draft.id?'Saved':'Draft'}</Badge></div>
+    <div className="workout-editor-fields"><AppLabel>Workout name<AppInput required maxLength={120} disabled={busy} value={draft.name} placeholder="Workout name" onChange={e=>update({name:e.target.value})}/></AppLabel>
+     <div className="form-row"><AppLabel>Focus<AppSelect value={draft.category} disabled={busy} onChange={e=>update({category:e.target.value})}>{['Strength','Endurance','Technique','Recovery'].map(x=><option key={x}>{x}</option>)}</AppSelect></AppLabel><AppLabel>Minutes<AppInput type="number" required min="1" max="1440" disabled={busy} value={draft.minutes} onChange={e=>update({minutes:e.target.value})}/></AppLabel></div>
+    </div>
+    <div className="workout-exercise-heading"><h3>Exercises <span className="text-muted-foreground">({draft.exercises.length})</span></h3></div>
+    <ScrollArea className="workout-editor-scroll" aria-label="Workout exercises">
+     {!draft.exercises.length?<p className="workout-empty">Add exercises from the library.</p>:<ol className="workout-editor-rows">{draft.exercises.map((exercise,i)=><li key={i}>
+      <span className="w-6 shrink-0 text-center text-xs tabular-nums text-muted-foreground" aria-hidden="true">{i+1}</span>
+      <Button type="button" variant="ghost" className="workout-editor-name h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-none px-1 py-2 text-left" disabled={busy} onClick={()=>setDetails({exercise,index:i,editing:true})} aria-label={`Edit ${exercise.name}, exercise ${i+1}`}><span><strong>{exercise.name}</strong><small>{configSummary(exercise.config)||exercise.target}</small></span></Button>
+      <div className="flex shrink-0 items-center" role="group" aria-label={`Reorder ${exercise.name}, exercise ${i+1}`}>
+       <Button type="button" variant="ghost" size="icon-sm" disabled={busy||i===0} title="Move up" aria-label={`Move ${exercise.name} up, exercise ${i+1}`} onClick={()=>update({exercises:moveItem(draft.exercises,i,i-1)})}><ChevronUp className="size-4"/></Button>
+       <Button type="button" variant="ghost" size="icon-sm" disabled={busy||i===draft.exercises.length-1} title="Move down" aria-label={`Move ${exercise.name} down, exercise ${i+1}`} onClick={()=>update({exercises:moveItem(draft.exercises,i,i+1)})}><ChevronDown className="size-4"/></Button>
+      </div>
+      <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove ${exercise.name}, exercise ${i+1}`} onClick={()=>update({exercises:draft.exercises.filter((_,j)=>j!==i)})}><X className="size-4"/></Button>
+     </li>)}</ol>}
+    </ScrollArea>
+    <div className="workout-editor-footer">
+     {message&&<span role="status" className="text-xs text-muted-foreground">{message}</span>}
+     <div className="ml-auto flex items-center gap-2">
 
-  const [selected,setSelected]=useState(null),[query,setQuery]=useState(''),[group,setGroup]=useState('All'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  useEffect(()=>{if(!dragging)return;let frame;const tick=()=>{const d=drag.current;if(!d)return;const y=d.latestY;const speed=y<64?-12:y>window.innerHeight-64?12:0;const el=document.elementFromPoint(d.latestX,y);const list=el?.closest('.bucket-exercises,.chip-library');if(list){const r=list.getBoundingClientRect();list.scrollTop+=y<r.top+30?-8:y>r.bottom-30?8:0;}const rail=bucketRail.current;if(rail){const r=rail.getBoundingClientRect();if(y>r.top&&y<r.bottom)rail.scrollLeft+=d.latestX<r.left+28?-8:d.latestX>r.right-28?8:0;}if(speed)window.scrollBy(0,speed);setDragging({name:d.exercise.name,x:d.latestX,y:d.latestY,...dropTarget(d.latestX,y,d)});frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);},[!!dragging]);
-  useEffect(()=>{const rail=bucketRail.current;const bucket=rail?.querySelector(`[data-bucket-key="${selected}"]`);if(rail&&bucket){const r=rail.getBoundingClientRect(),b=bucket.getBoundingClientRect();if(b.left<r.left||b.right>r.right)rail.scrollTo({left:rail.scrollLeft+b.left-r.left,behavior:'smooth'});}},[selected]);
-  const active=buckets.find(b=>b.key===selected)||buckets[0];
-  const update=(key,patch)=>setBuckets(bs=>bs.map(b=>b.key===key?{...b,...patch,dirty:true}:b));
-  async function save(e,b){e.preventDefault();setBusy(true);setError('');try{const saved=await api(b.id?`workouts/${b.id}/`:'workouts/',b.id?'PUT':'POST',{name:b.name,category:b.category,minutes:Number(b.minutes),exercises:b.exercises});setBuckets(bs=>bs.map(x=>x.key===b.key?{...x,...saved,dirty:false}:x));await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
-  function edit(w){const existing=buckets.find(b=>b.id===w.id);if(existing){setSelected(existing.key);return;}const b={...w,key:crypto.randomUUID(),exercises:w.exercises.map(x=>({...x})),dirty:false};setBuckets(bs=>{const empty=bs.find(x=>!x.id&&!x.name&&!x.exercises.length);return empty?bs.map(x=>x.key===empty.key?b:x):[...bs,b];});setSelected(b.key);}
-  const visible=library.filter(x=>(group==='All'||x.group===group)&&`${x.name} ${x.group}`.toLowerCase().includes(query.toLowerCase()));
-  return <section className="workout-builder">{error&&<p role="alert" className="error">{error}</p>}
-    <div className="builder-heading"><h2>Workout buckets</h2><button onClick={()=>{const b=makeBucket();setBuckets(bs=>[...bs,b]);setSelected(b.key);}}>+ New workout bucket</button></div>
-    <div className="builder-layout"><section className="exercise-palette"><h3>Exercises</h3><label>Search<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find an exercise"/></label><label>Category<select value={group} onChange={e=>setGroup(e.target.value)}>{['All',...new Set(library.map(x=>x.group))].map(x=><option key={x}>{x}</option>)}</select></label><p className="muted">Drag an exercise into a bucket.</p><div className="chip-library">{visible.map(x=><div className="library-chip" key={x.key}><button disabled={busy} className="exercise-chip draggable-chip" onPointerDown={e=>startDrag(e,x)} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={()=>{drag.current=null;setDragging(null);suppressClick.current=true;}} onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}setDetails({exercise:x});}} aria-haspopup="dialog" aria-label={`Workout Details: ${x.name} · ${x.variant}`}><span>{library.some(y=>y.key!==x.key&&y.name===x.name)?`${x.name} · ${x.variant}`:x.name}</span></button></div>)}</div>{!visible.length&&<p>No matching exercises.</p>}</section>
-    <div className="bucket-grid" ref={bucketRail}>{buckets.map((b,index)=><form key={b.key} data-bucket-key={b.key} className={'workout-bucket '+(active?.key===b.key?'active ':'')+(dragging?.over===b.key?'drag-over':'')} onFocus={()=>setSelected(b.key)} onSubmit={e=>save(e,b)}>
-      <div className="bucket-title"><button type="button" aria-pressed={active?.key===b.key} onClick={()=>setSelected(b.key)}>Bucket {index+1}{active?.key===b.key?' · Selected':''}</button><span className="muted">{b.id&&!b.dirty?'Saved':'Unsaved'}</span></div>
-      <label>Workout name<input required maxLength={120} value={b.name} placeholder="e.g. Fingers + shoulder PT" onChange={e=>update(b.key,{name:e.target.value})}/></label>
-      <div className="form-row"><label>Focus<select value={b.category} onChange={e=>update(b.key,{category:e.target.value})}>{['Strength','Endurance','Technique','Recovery'].map(x=><option key={x}>{x}</option>)}</select></label><label>Minutes<input type="number" required min="1" max="1440" value={b.minutes} onChange={e=>update(b.key,{minutes:e.target.value})}/></label></div>
-      <div className="bucket-exercises">{!b.exercises.length&&<p className="bucket-empty">Drag exercises here.</p>}{b.exercises.map((x,i)=><div className={'bucket-exercise '+(drag.current?.bucketKey===b.key&&dragging?.over===b.key&&dragging.insertion===i?'insert-before ':'')+(drag.current?.bucketKey===b.key&&dragging?.over===b.key&&dragging.insertion===b.exercises.length&&i===b.exercises.length-1?'insert-after':'')} data-exercise-index={i} key={i}><div className="exercise-chip bucket-chip"><button type="button" className="reorder-handle" disabled={busy} aria-label={`Reorder ${x.name||'exercise'}, position ${i+1}`} title="Drag to reorder · arrow keys to move" onPointerDown={e=>startDrag(e,x,b.key,i)} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag} onLostPointerCapture={()=>{if(drag.current)cancelDrag();}} onKeyDown={e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const insertion=e.key==='ArrowUp'?i-1:i+2;const exercises=reorderExercises(b.exercises,i,insertion);if(exercises!==b.exercises){update(b.key,{exercises});const next=e.key==='ArrowUp'?i-1:i+1;const bucket=e.currentTarget.closest('[data-bucket-key]');requestAnimationFrame(()=>bucket.querySelectorAll('.reorder-handle')[next]?.focus());}}}>⋮</button><button type="button" className="chip-name" aria-haspopup="dialog" onClick={()=>setDetails({exercise:x,bucketKey:b.key,index:i})}>{x.name||'Custom exercise'}</button><button type="button" aria-label={`Remove ${x.name||'exercise'} from ${b.name||'bucket'}`} onClick={()=>update(b.key,{exercises:b.exercises.filter((_,j)=>i!==j)})}>×</button></div></div>)}</div>
-      <div className="bucket-actions"><button type="button" onClick={()=>update(b.key,{exercises:[...b.exercises,{name:'Custom exercise',target:'Set reps, duration and rest'}]})}>+ Custom exercise</button><button className="primary" disabled={busy||!b.exercises.length}>Save workout</button>{b.id&&!b.dirty&&<button type="button" onClick={()=>onSchedule(b.id)}>Schedule</button>}<button type="button" onClick={()=>{if((b.dirty||!b.id)&&!window.confirm('Discard this unsaved bucket?'))return;setBuckets(bs=>bs.filter(x=>x.key!==b.key));}}>Close bucket</button></div>
-    </form>)}</div></div>
-    <section className="saved-workouts"><h2>Saved workouts</h2><div className="saved-chips">{workouts.map(w=><div className="saved-workout" key={w.id}><button className="exercise-chip" onClick={()=>edit(w)}>{w.name}<small>{w.exercises.length} exercises</small></button><button onClick={()=>onSchedule(w.id)}>Schedule</button><button disabled={busy} aria-label={`Delete ${w.name}`} onClick={async()=>{if(!window.confirm('Delete this workout? Scheduled sessions stay.'))return;setBusy(true);try{await api(`workouts/${w.id}/`,'DELETE');setBuckets(bs=>bs.filter(b=>b.id!==w.id));await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}}>×</button></div>)}</div>{!workouts.length&&<p>No saved workouts.</p>}</section>
-    {dragging&&<div className="drag-preview" style={{left:dragging.x+12,top:dragging.y+12}} aria-hidden="true">{dragging.name}</div>}
-    {details&&<WorkoutDetails exercise={details.exercise} editing={!!details.bucketKey} index={details.index} count={buckets.find(b=>b.key===details.bucketKey)?.exercises.length||0} onClose={()=>setDetails(null)} onSave={(exercise,move=0)=>{if(details.bucketKey){const b=buckets.find(b=>b.key===details.bucketKey);if(b){const xs=b.exercises.map((x,i)=>i===details.index?exercise:x);if(move){const j=details.index+move;[xs[details.index],xs[j]]=[xs[j],xs[details.index]];}update(b.key,{exercises:xs});}}setDetails(null);}}/>}
-  </section>;
+      <Button type="submit" size="sm" disabled={busy||!draft.name.trim()||!draft.exercises.length}>{busy?'Saving…':'Save workout'}</Button>
+     </div>
+    </div>
+   </Card>
+  </div>
+  {details&&<WorkoutDetails exercise={details.exercise} editing={!!details.editing} creating={!!details.creating} index={details.index} count={draft.exercises.length} onClose={()=>setDetails(null)} onSave={exercise=>{if(details.creating)add(exercise);else if(details.editing)update({exercises:draft.exercises.map((x,i)=>i===details.index?exercise:x)});setDetails(null);}}/>}
+ </section>;
 }

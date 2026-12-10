@@ -85,6 +85,20 @@ class SessionViewSet(OwnedViewSet):
         from .session_structure import blocks_for, snapshot, project
         with transaction.atomic():
             session = get_object_or_404(Session.objects.select_for_update(), pk=pk, user=request.user)
+            if request.data.get('operation') == 'classify':
+                from .activities import ACTIVITIES
+                activity = request.data.get('activity')
+                if activity not in ACTIVITIES:
+                    raise ApiValidationError('Choose a valid activity.')
+                blocks = blocks_for(session)
+                for block in blocks:
+                    exercise = next((e for e in block.exercises if e.get('id') == request.data.get('exercise_id')), None)
+                    if exercise is not None:
+                        exercise['activity'] = activity
+                        block.save(update_fields=['exercises'])
+                        project(session, blocks)
+                        return Response(self.get_serializer(session).data)
+                raise ApiValidationError('Exercise not found in this session.')
             if session.status == 'completed':
                 raise ApiValidationError('Completed sessions cannot be edited.')
             blocks = blocks_for(session)

@@ -1,34 +1,109 @@
-import React,{useEffect,useState} from 'react';
-import {SessionInspect} from './SessionInspect';
-import {DashboardControls} from './DashboardControls';
-import {defaultDashboard,dashboardRange,periodSessions} from './dashboardData';
-import {api} from './api';
-import {SessionExercises} from './SessionExercises';
-import {nextUnstarted,goalDays,forcePRs} from './homeData.js';
-export function HomeDashboard({sessions,assessments,today,busy,onBegin,onDelete,onCalendar,onExerciseOrder,onDeleteExercise,onEditSession,workouts,onWorkouts,scope}){
- const [settings,setSettings]=useState(defaultDashboard),[preferencesLoading,setPreferencesLoading]=useState(true);
- useEffect(()=>{api('dashboard-preferences/').then(saved=>{if(saved)setSettings(saved);}).catch(e=>setError(e.message)).finally(()=>setPreferencesLoading(false));},[]);
- const range=dashboardRange(settings,today);
- const [inspectId,setInspectId]=useState(null);
- const inspected=sessions.find(s=>s.id===inspectId);
- const [upcomingId,setUpcomingId]=useState('');
- const next=nextUnstarted(sessions),completed=sessions.filter(s=>s.status==='completed');
- const [goal,setGoal]=useState(null),[draft,setDraft]=useState({name:'',date:''}),[editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[prId,setPrId]=useState(''),[historyLimit,setHistoryLimit]=useState(8);
- useEffect(()=>{api('training-goal/').then(g=>{setGoal(g);if(g)setDraft(g);}).catch(e=>setError(e.message));},[]);
- const upcoming=sessions.filter(s=>s.status==='planned').sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id);
- const editingSession=upcoming.find(s=>s.id===Number(upcomingId));
- const days=goal?goalDays(today,goal.date):null;
- const prs=forcePRs(assessments),pr=prs.find(x=>x.id===prId)||prs[0];
- const week=periodSessions(sessions,range),rpes=week.filter(s=>s.effort!=null);
- const history=[...week].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
- const cards={
- next: (<section className="panel home-next"><p className="eyebrow">Next Session</p>{next?<><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date<today?' · Overdue':next.date===today?' · Today':''} · {next.minutes} min · {next.exercises.length} exercises</p></div><div className="next-session-actions"><button type="button" className="inspect-session-button" aria-label="Inspect next session" title="Session details" onClick={()=>setInspectId(next.id)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><button className="primary" disabled={busy||!next.exercises.length} onClick={()=>onBegin(next)}>Begin</button></div></div></>:<><h2>No upcoming sessions</h2><button onClick={onCalendar}>Open calendar</button></>}</section>),
- upcoming: (<section className="panel home-upcoming"><label>Upcoming sessions<select value={editingSession?upcomingId:''} onChange={e=>setUpcomingId(e.target.value)}><option value="">Select a session to edit</option>{upcoming.map(s=><option key={s.id} value={s.id}>{s.date} · {s.name}</option>)}</select></label>{editingSession&&<div key={editingSession.id}><h3>{editingSession.name}</h3><form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);onEditSession(editingSession,{name:data.get('name').trim(),date:data.get('date')});}}><div className="form-row"><label>Session name<input name="name" required maxLength={120} disabled={busy} defaultValue={editingSession.name}/></label><label>Date<input name="date" type="date" required disabled={busy} defaultValue={editingSession.date}/></label></div><button disabled={busy}>Save session</button></form><SessionExercises session={editingSession} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/><button className="text-button danger" disabled={busy} onClick={()=>onDelete(editingSession)}>Delete session</button></div>}</section>),
- progress: (sessions.some(s=>s.status==='in_progress')&&<section className="panel"><h2>In progress</h2><div className="compact-history">{sessions.filter(s=>s.status==='in_progress').map(s=><article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><button disabled={busy} onClick={()=>onBegin(s)}>Resume</button></article>)}</div></section>),
- summary: (<section className="panel"><h2>Period summary</h2><p className="muted">{range.label} · {scope}</p><dl className="home-week"><div><dt>Sessions completed</dt><dd>{week.length}</dd></div><div><dt>Logged minutes</dt><dd>{week.reduce((sum,s)=>sum+(s.actual_minutes||0),0)}</dd></div><div><dt>Avg RPE</dt><dd>{rpes.length?(rpes.reduce((sum,s)=>sum+s.effort,0)/rpes.length).toFixed(1):'—'}</dd></div></dl></section>),
- goal: (<section className="panel"><div className="home-card-line"><h2>Training goal</h2>{goal&&!editing&&<button onClick={()=>setEditing(true)}>Edit</button>}</div>{goal&&!editing?<><h3>{goal.name}</h3><strong className="goal-countdown">{days>0?`${Math.floor(days/7)} weeks · ${days%7} days`:days===0?'Starts today':'Goal date reached'}</strong><p className="muted">{goal.date}</p></>:<form onSubmit={async e=>{e.preventDefault();setSaving(true);setError('');try{const saved=await api('training-goal/','PUT',draft);setGoal(saved);setEditing(false);}catch(e){setError(e.message);}finally{setSaving(false);}}}><label>Goal<input required maxLength={120} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>Start date<input required type="date" value={draft.date} onChange={e=>setDraft({...draft,date:e.target.value})}/></label><button disabled={saving}>Save goal</button>{goal&&<button type="button" onClick={()=>{setEditing(false);setDraft(goal);}}>Cancel</button>}</form>}</section>),
- prs: (<section className="panel"><h2>Force PRs</h2><p className="muted">All-time · matching grip and edge</p>{pr?<><label>Setup<select value={pr.id} onChange={e=>setPrId(e.target.value)}>{prs.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select></label><table className="pr-table"><thead><tr><th>Test</th><th>Left</th><th>Right</th>{Object.keys(pr.records).some(k=>k.endsWith(':both'))&&<th>Both hands</th>}</tr></thead><tbody>{[['peak_force','Peak force'],['ten_second','10s average']].map(([type,label])=><tr key={type}><th>{label}</th>{['left','right',...(Object.keys(pr.records).some(k=>k.endsWith(':both'))?['both']:[])].map(hand=>{const r=pr.records[type+':'+hand];return <td key={hand}>{r?<><strong>{r.value} {pr.unit}</strong><small>{r.date}</small></>:'—'}</td>;})}</tr>)}</tbody></table></>:<p>No completed peak-force or 10-second-average assessments yet.</p>}</section>),
- history: (<section className="panel"><h2>Session history</h2><p className="muted">{range.label}</p>{!history.length?<p>No completed sessions in this period.</p>:<><div className="compact-history">{history.slice(0,historyLimit).map(s=><article key={s.id}><div><strong>{s.name}</strong><small>{s.date} · {s.actual_minutes} min · RPE {s.effort??'—'}</small></div><button type="button" className="trash-button" disabled={busy} aria-label={`Delete ${s.name} on ${s.date}`} title="Delete workout session" onClick={()=>onDelete(s)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button></article>)}</div>{historyLimit<history.length&&<button onClick={()=>setHistoryLimit(n=>n+8)}>Show more</button>}</>}</section>),
- };
- return <div className="home-dashboard">{inspected&&<SessionInspect session={inspected} onClose={()=>setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>}{error&&<p className="error" role="alert">{error}</p>}<DashboardControls settings={settings} onChange={value=>{setSettings(value);setHistoryLimit(8);}} range={range} scope={scope} loading={preferencesLoading}/>{settings.order.filter(key=>settings.visible.includes(key)).map(key=><React.Fragment key={key}>{cards[key]}</React.Fragment>)}{!settings.visible.length&&<p className="muted">Choose sections in Customize to build your dashboard.</p>}</div>;
+import {Button} from './components/ui/button';
+import {Popover,PopoverTrigger,PopoverContent} from './components/ui/popover';
+import {ScrollArea} from './components/ui/scroll-area';
+import {Dialog,DialogContent,DialogHeader,DialogTitle} from './components/ui/dialog';
+import {ChevronDown} from 'lucide-react';
+import {DashboardGrid} from './DashboardGrid';
+import {AppAlert} from './components/app-ui';
+import {AppCard,AppButton,AppLabel,AppSelect,AppInput,Table,TableHeader,TableRow,TableHead,TableBody,TableCell} from './components/app-ui';
+import React, { useEffect, useState } from 'react';
+import { SessionInspect } from './SessionInspect';
+import { defaultDashboard, dashboardRange, periodSessions } from './dashboardData';
+import { api } from './api';
+import { SessionExercises } from './SessionExercises';
+import { nextUnstarted, goalDays, forcePRs, upcomingWeek } from './homeData.js';
+export function HomeDashboard({
+  sessions,
+  assessments,
+  today,
+  busy,
+  onBegin,
+  onDelete,
+  onCalendar,
+  onExerciseOrder,
+  onDeleteExercise,
+  onEditSession,
+  workouts,
+  onWorkouts,
+  scope
+}) {
+  const [settings, setSettings] = useState(defaultDashboard),
+    [preferencesLoading, setPreferencesLoading] = useState(true);
+  useEffect(() => {
+    api('dashboard-preferences/').then(saved => {
+      if (saved) setSettings(saved);
+    }).catch(e => setError(e.message)).finally(() => setPreferencesLoading(false));
+  }, []);
+  const range = dashboardRange(settings, today);
+  const [inspectId, setInspectId] = useState(null);
+  const inspected = sessions.find(s => s.id === inspectId);
+  const [upcomingId, setUpcomingId] = useState('');
+  const [upcomingOpen,setUpcomingOpen]=useState(false);
+  const next = nextUnstarted(sessions),
+    completed = sessions.filter(s => s.status === 'completed');
+  const [goal, setGoal] = useState(null),
+    [draft, setDraft] = useState({
+      name: '',
+      date: ''
+    }),
+    [editing, setEditing] = useState(false),
+    [saving, setSaving] = useState(false),
+    [error, setError] = useState(''),
+    [prId, setPrId] = useState(''),
+    [historyLimit, setHistoryLimit] = useState(8);
+  useEffect(() => {
+    api('training-goal/').then(g => {
+      setGoal(g);
+      if (g) setDraft(g);
+    }).catch(e => setError(e.message));
+  }, []);
+  const upcoming = upcomingWeek(sessions,today);
+  const editingSession = sessions.find(s => s.status==='planned'&&s.id === Number(upcomingId));
+  const days = goal ? goalDays(today, goal.date) : null;
+  const prs = forcePRs(assessments),
+    pr = prs.find(x => x.id === prId) || prs[0];
+  const week = periodSessions(sessions, range),
+    rpes = week.filter(s => s.effort != null);
+  const history = [...week].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const cards = {
+    next: <AppCard className="panel home-next" as="section"><div className="flex items-center justify-between gap-3"><p className="eyebrow">Next Session</p><Popover open={upcomingOpen} onOpenChange={setUpcomingOpen}><PopoverTrigger asChild><Button type="button" variant="link" size="sm" className="h-auto px-0 text-xs" disabled={busy}>Upcoming sessions<ChevronDown className="size-3"/></Button></PopoverTrigger><PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-0" aria-label="Upcoming sessions"><ScrollArea className="max-h-72 [&_[data-slot=scroll-area-viewport]]:max-h-72">{upcoming.length?<ul className="m-0 list-none p-1">{upcoming.map(s=><li key={s.id}><Button type="button" variant="ghost" className="h-auto w-full justify-start whitespace-normal px-3 py-2 text-left" onClick={()=>{setUpcomingOpen(false);setUpcomingId(String(s.id));}}><span><strong className="block text-sm font-medium">{s.name}</strong><small className="block text-xs text-muted-foreground">{s.date} · {s.minutes} min</small></span></Button></li>)}</ul>:<p className="p-3 text-sm text-muted-foreground">No scheduled sessions in the next 7 days.</p>}</ScrollArea></PopoverContent></Popover></div>{next ? <><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.minutes} min · {next.exercises.length} exercises</p></div><div className="next-session-actions"><AppButton type="button" className="inspect-session-button" aria-label="Inspect next session" title="Session details" onClick={() => setInspectId(next.id)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></AppButton><AppButton className="primary" disabled={busy || !next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <><h2>No upcoming sessions</h2><AppButton onClick={onCalendar}>Open calendar</AppButton></>}</AppCard>,
+    progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
+    summary: <AppCard className="panel" as="section"><h2>Period summary</h2><p className="muted">{range.label} · {scope}</p><dl className="home-week"><div><dt>Sessions completed</dt><dd>{week.length}</dd></div><div><dt>Logged minutes</dt><dd>{week.reduce((sum, s) => sum + (s.actual_minutes || 0), 0)}</dd></div><div><dt>Avg RPE</dt><dd>{rpes.length ? (rpes.reduce((sum, s) => sum + s.effort, 0) / rpes.length).toFixed(1) : '—'}</dd></div></dl></AppCard>,
+    goal: <AppCard className="panel" as="section"><div className="home-card-line"><h2>Training goal</h2>{goal && !editing && <AppButton onClick={() => setEditing(true)}>Edit</AppButton>}</div>{goal && !editing ? <><h3>{goal.name}</h3><strong className="goal-countdown">{days > 0 ? `${Math.floor(days / 7)} weeks · ${days % 7} days` : days === 0 ? 'Starts today' : 'Goal date reached'}</strong><p className="muted">{goal.date}</p></> : <form onSubmit={async e => {
+        e.preventDefault();
+        setSaving(true);
+        setError('');
+        try {
+          const saved = await api('training-goal/', 'PUT', draft);
+          setGoal(saved);
+          setEditing(false);
+        } catch (e) {
+          setError(e.message);
+        } finally {
+          setSaving(false);
+        }
+      }}><AppLabel>Goal<AppInput required maxLength={120} value={draft.name} onChange={e => setDraft({
+            ...draft,
+            name: e.target.value
+          })} /></AppLabel><AppLabel>Start date<AppInput required type="date" value={draft.date} onChange={e => setDraft({
+            ...draft,
+            date: e.target.value
+          })} /></AppLabel><AppButton disabled={saving}>Save goal</AppButton>{goal && <AppButton type="button" onClick={() => {
+          setEditing(false);
+          setDraft(goal);
+        }}>Cancel</AppButton>}</form>}</AppCard>,
+    prs: <AppCard className="panel" as="section"><h2>Force PRs</h2><p className="muted">All-time · matching grip and edge</p>{pr ? <><AppLabel>Setup<AppSelect value={pr.id} onChange={e => setPrId(e.target.value)}>{prs.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}</AppSelect></AppLabel><Table className="pr-table"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Left</TableHead><TableHead>Right</TableHead>{Object.keys(pr.records).some(k => k.endsWith(':both')) && <TableHead>Both hands</TableHead>}</TableRow></TableHeader><TableBody>{[['peak_force', 'Peak force'], ['ten_second', '10s average']].map(([type, label]) => <TableRow key={type}><TableHead>{label}</TableHead>{['left', 'right', ...(Object.keys(pr.records).some(k => k.endsWith(':both')) ? ['both'] : [])].map(hand => {
+                const r = pr.records[type + ':' + hand];
+                return <TableCell key={hand}>{r ? <><strong>{r.value} {pr.unit}</strong><small>{r.date}</small></> : '—'}</TableCell>;
+              })}</TableRow>)}</TableBody></Table></> : <p>No completed peak-force or 10-second-average assessments yet.</p>}</AppCard>,
+    history: <AppCard className="panel" as="section"><h2>Session history</h2><p className="muted">{range.label}</p>{!history.length ? <p>No completed sessions in this period.</p> : <><div className="compact-history">{history.slice(0, historyLimit).map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date} · {s.actual_minutes} min · RPE {s.effort ?? '—'}</small></div><AppButton type="button" className="trash-button" disabled={busy} aria-label={`Delete ${s.name} on ${s.date}`} title="Delete workout session" onClick={() => onDelete(s)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg></AppButton></article>)}</div>{historyLimit < history.length && <AppButton onClick={() => setHistoryLimit(n => n + 8)}>Show more</AppButton>}</>}</AppCard>
+  };
+  return <div className="home-dashboard">{inspected && <SessionInspect session={inspected} onClose={() => setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />}{error && <AppAlert>{error}</AppAlert>}{editingSession&&<Dialog open onOpenChange={open=>{if(!open)setUpcomingId('');}}><DialogContent className="sm:max-w-2xl" aria-describedby={undefined}><DialogHeader><DialogTitle>{editingSession.name}</DialogTitle></DialogHeader><div key={editingSession.id}><form onSubmit={e => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          onEditSession(editingSession, {
+            name: data.get('name').trim(),
+            date: data.get('date')
+          });
+        }}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={busy} defaultValue={editingSession.name} /></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={busy} defaultValue={editingSession.date} /></AppLabel></div><AppButton disabled={busy}>Save session</AppButton></form><SessionExercises session={editingSession} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} /><AppButton className="text-button danger" disabled={busy} onClick={() => onDelete(editingSession)}>Delete session</AppButton></div></DialogContent></Dialog>}<section className="home-session-header" aria-label="Upcoming training">{cards.next}</section><DashboardGrid settings={settings} onChange={setSettings} cards={cards} sessions={sessions} range={range} today={today} scope={scope} loading={preferencesLoading}/>{!settings.visible.length && <p className="muted">Choose sections in Edit dashboard to build your dashboard.</p>}</div>;
 }

@@ -12,3 +12,9 @@ test('PRs ignore scheduled results and keep setups and hands separate',()=>{
  assert.equal(groups.length,3);const g=groups.find(g=>g.label==='Half crimp · 20 mm · kgf');
  assert.equal(g.records['peak_force:left'].value,34);assert.equal(g.records['peak_force:right'].value,35);assert.equal(g.records['ten_second:left'].value,25);
 });
+
+import {upcomingWeek} from './homeData.js';
+test('upcoming picker includes seven calendar days across year boundaries',()=>{
+ const rows=[{id:1,status:'planned',date:'2026-12-28'},{id:2,status:'planned',date:'2027-01-03'},{id:3,status:'planned',date:'2027-01-04'},{id:4,status:'planned',date:'2026-12-27'},{id:5,status:'completed',date:'2026-12-29'}];
+ assert.deepEqual(upcomingWeek(rows,'2026-12-28').map(s=>s.id),[1,2]);
+});
