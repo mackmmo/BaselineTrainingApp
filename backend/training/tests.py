@@ -345,3 +345,23 @@ class SessionStructureTests(TestCase):
         self.client.force_authenticate(other)
         self.assertEqual(self.client.patch(self.url,{'delete_exercise':0},format='json').status_code,404)
         self.assertEqual(self.client.post(self.url+'workouts/',{'operation':'drop','id':self.session['workouts'][0]['id']},format='json').status_code,404)
+
+
+class DashboardPreferenceTests(TestCase):
+    def test_preferences_validation_persistence_and_user_isolation(self):
+        owner=User.objects.create_user('dashboard-owner')
+        other=User.objects.create_user('dashboard-other')
+        client=APIClient()
+        url='/api/dashboard-preferences/'
+        self.assertEqual(client.get(url).status_code,403)
+        client.force_authenticate(owner)
+        self.assertIsNone(client.get(url).data)
+        order=['next','upcoming','progress','summary','goal','prs','history']
+        payload={'period':'custom','start':'2026-12-01','end':'2026-12-09','order':list(reversed(order)),'visible':['summary','history']}
+        self.assertEqual(client.put(url,payload,format='json').status_code,200)
+        self.assertEqual(client.get(url).data,payload)
+        for update in [{'start':'2026-12-10'}, {'order':['next']}, {'visible':['unknown']}, {'visible':['next','next']}]:
+            self.assertEqual(client.put(url,{**payload,**update},format='json').status_code,400)
+        self.assertEqual(client.get(url).data,payload)
+        client.force_authenticate(other)
+        self.assertIsNone(client.get(url).data)

@@ -185,3 +185,21 @@ class TrainingGoalSerializer(serializers.ModelSerializer):
     class Meta:
         model = TrainingGoal
         fields = ["name", "date"]
+
+
+class DashboardSettingsSerializer(serializers.Serializer):
+    period = serializers.ChoiceField(choices=['week','month','28days','all','custom'])
+    start = serializers.DateField(allow_null=True)
+    end = serializers.DateField(allow_null=True)
+    order = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','goal','prs','history']))
+    visible = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','goal','prs','history']))
+
+    def validate(self, attrs):
+        keys = {'next','upcoming','progress','summary','goal','prs','history'}
+        if len(attrs['order']) != len(keys) or set(attrs['order']) != keys:
+            raise serializers.ValidationError('Include each section exactly once in the order.')
+        if len(attrs['visible']) != len(set(attrs['visible'])):
+            raise serializers.ValidationError('Duplicate visible section.')
+        if attrs['period'] == 'custom' and (not attrs['start'] or not attrs['end'] or attrs['start'] > attrs['end']):
+            raise serializers.ValidationError('Choose a start date on or before the end date.')
+        return attrs

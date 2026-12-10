@@ -145,3 +145,17 @@ def day_order(request):
             obj.position = position
             obj.save(update_fields=['position'])
     return Response({'saved': True})
+
+
+@api_view(['GET', 'PUT'])
+def dashboard_preferences(request):
+    from .models import DashboardPreference
+    from .serializers import DashboardSettingsSerializer
+    if request.method == 'GET':
+        preference = DashboardPreference.objects.filter(user=request.user).first()
+        return Response(preference.settings if preference else None)
+    serializer = DashboardSettingsSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    settings = dict(serializer.data)
+    DashboardPreference.objects.update_or_create(user=request.user, defaults={'settings':settings})
+    return Response(settings)

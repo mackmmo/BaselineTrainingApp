@@ -69,3 +69,8 @@ class SessionWorkout(models.Model):
 
     class Meta:
         ordering = ['position', 'id']
+
+
+class DashboardPreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    settings = models.JSONField(default=dict)
