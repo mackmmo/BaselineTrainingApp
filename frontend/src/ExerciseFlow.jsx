@@ -16,7 +16,7 @@ export function ExerciseFlow({session, busy, onResult, onComplete, onDelete, onD
       <ExerciseInfo exercise={exercise} showConfig/>
       <label>Result (optional)<input maxLength={200} disabled={busy} placeholder="e.g. 5 × 10s at +10 kg" value={session.results[index]?.actual || ''} onChange={e => onResult(index, 'actual', e.target.value)}/></label>
       <button className="primary exercise-complete" disabled={busy} onClick={() => onComplete(index)}>Complete</button>
-      <button type="button" className="text-button danger" disabled={busy} onClick={()=>onDelete(index)}>Delete exercise</button>
+      <button type="button" className="text-button danger" disabled={busy} onClick={()=>onDelete(index)}>Drop exercise</button>
       <p className="muted exercise-up-next">{next ? `Next: ${next.name}` : 'Next: finish session'}</p>
     </article> : !finished && <h2 className="exercise-flow-done" ref={heading} tabIndex={-1}>No remaining exercises</h2>}
     {!finished&&exercise?.workout_id&&<button type="button" className="text-button danger" disabled={busy} onClick={()=>onDrop(exercise.workout_id)}>Drop {exercise.workout_name}</button>}

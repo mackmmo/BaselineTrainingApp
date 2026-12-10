@@ -69,7 +69,7 @@ function App(){
     cacheTimer(user,active.id,timer);setActive({...saved,timer});await refresh();if(finish){setSelected(saved.date);setPage('overview');}
   });}
   async function deleteExercise(session,index){
-    if(busy||!window.confirm(`Delete "${session.exercises[index].name}" from this session? Any result for this exercise will be removed.`))return;
+    if(busy||!window.confirm(`Drop "${session.exercises[index].name}" from this session? Any result for this exercise will be removed.`))return;
     await run(async()=>{
       const isActive=page==='session'&&active?.id===session.id;
       const saved=await api(`sessions/${session.id}/`,'PATCH',{delete_exercise:index,...(isActive?{results:active.results}: {})});

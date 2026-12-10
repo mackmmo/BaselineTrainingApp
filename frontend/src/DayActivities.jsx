@@ -1,14 +1,8 @@
 import React from 'react';
+import {DragHandle} from './DragHandle';
 import {SessionExercises} from './SessionExercises';
 import {protocols, hands, measurements, assessmentResult} from './Assessments';
 import {dayActivities, moveItem} from './dayOrder';
-
-function MoveControls({name, index, count, busy, onMove}) {
-  return <span className="day-move-controls">
-    <button type="button" aria-label={`Move ${name} up`} disabled={busy || index === 0} onClick={() => onMove(index - 1)}>↑</button>
-    <button type="button" aria-label={`Move ${name} down`} disabled={busy || index === count - 1} onClick={() => onMove(index + 1)}>↓</button>
-  </span>;
-}
 
 export function DayActivities({sessions, assessments, date, cycleId, busy, onBegin, onDelete, onAssessment, onDeleteAssessment, onReorder, onExerciseOrder, onDeleteExercise, workouts, onWorkouts}) {
   const all = dayActivities(sessions, assessments, date);
@@ -19,8 +13,8 @@ export function DayActivities({sessions, assessments, date, cycleId, busy, onBeg
     let cursor = 0;
     onReorder(all.map(x => visible.includes(x) ? reordered[cursor++].key : x.key));
   }
-  return <div className="day-activity-list">{visible.map(({record:s, kind, key}, index) => <article className="workout-card" key={key}>
-    <div className="card-top"><span className="eyebrow">{kind === 'session' ? s.category : 'Assessment'}</span><MoveControls name={kind === 'session' ? s.name : protocols[s.protocol]} index={index} count={visible.length} busy={busy} onMove={to => moveActivity(index, to)}/></div>
+  return <div className="day-activity-list" data-sort-list>{visible.map(({record:s, kind, key}, index) => <article className="workout-card" key={key} data-sort-item>
+    <div className="card-top"><span className="eyebrow">{kind === 'session' ? s.category : 'Assessment'}</span><DragHandle name={kind === 'session' ? s.name : protocols[s.protocol]} index={index} count={visible.length} disabled={busy} onMove={to => moveActivity(index, to)}/></div>
     {kind === 'session' ? <>
       <h3>{s.name}</h3><p className="mono">{s.minutes} MIN · {s.exercises.length} EXERCISES</p>
       <SessionExercises session={s} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>
