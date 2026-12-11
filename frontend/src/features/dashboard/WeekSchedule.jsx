@@ -25,7 +25,7 @@ export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
        <svg viewBox="0 0 40 40" className="size-full" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".12"/>{totals[index]>0&&<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength="100" strokeDasharray={`${totals[index]/maximum*100} 100`} strokeLinecap="round" transform="rotate(-90 20 20)"/>}</svg>
        <span>{Number(day.date.slice(-2))}</span>
       </span>
-      <span className={`week-strip-dot ${day.sessions.length?'has-sessions':''}`} aria-hidden="true"/>
+      <span className={`week-strip-dot ${day.date===today?'is-today':''}`} aria-hidden="true"/>
      </TabsTrigger>;
     })}
    </TabsList>

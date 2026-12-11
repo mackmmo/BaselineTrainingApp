@@ -230,7 +230,7 @@
  .week-strip-ring{position:relative;display:grid;place-items:center;width:100%;max-width:48px;aspect-ratio:1}
  .week-strip-ring>svg{position:absolute;inset:0;width:100%;height:100%}
  .week-strip-ring>span{font-size:clamp(14px,2vw,19px);font-weight:600;font-variant-numeric:tabular-nums}
- .week-strip-dot{width:3px;height:3px;border-radius:50%;background:transparent}.week-strip-dot.has-sessions{background:currentColor}
+ .week-strip-dot{width:3px;height:3px;border-radius:50%;background:transparent}.week-strip-dot.is-today{background:currentColor}
  .week-strip-day[aria-current=date] .week-strip-weekday{font-weight:700}
 }
 
