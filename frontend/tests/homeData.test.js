@@ -18,3 +18,11 @@ test('weekly snapshot is Monday through Sunday and includes completed sessions',
  const rows=[{id:1,status:'planned',date:'2026-12-28'},{id:2,status:'planned',date:'2027-01-03'},{id:3,status:'planned',date:'2027-01-04'},{id:4,status:'planned',date:'2026-12-27'},{id:5,status:'completed',date:'2026-12-29'}];
  assert.deepEqual(upcomingWeek(rows,'2027-01-01').map(s=>s.id),[1,5,2]);
 });
+
+import {sessionActivityTitle} from '../src/features/dashboard/homeData.js';
+test('next session title lists unique active activities instead of the first workout name',()=>{
+ const session={name:'First workout',workouts:[{exercises:[{activity:'hangboarding'},{activity:'strength'}]},{exercises:[{activity:'strength'},{activity:'physical_therapy'}]},{dropped:true,exercises:[{activity:'recovery'}]}]};
+ assert.equal(sessionActivityTitle(session),'Hangboarding · Strength · Physical Therapy');
+ assert.equal(sessionActivityTitle({kind:'climbing',climbing_type:'sport'}),'Sport climbing');
+ assert.equal(sessionActivityTitle({workouts:[]}),'No activities');
+});

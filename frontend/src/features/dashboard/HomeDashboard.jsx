@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { SessionInspect } from '../sessions/SessionInspect.jsx';
 import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData.js';
 import { api } from '../../lib/api.js';
-import { nextUnstarted, goalDays, forcePRs } from './homeData.js';
+import { nextUnstarted, goalDays, forcePRs, sessionActivityTitle } from './homeData.js';
 export function HomeDashboard({
   sessions,
   assessments,
@@ -64,7 +64,7 @@ export function HomeDashboard({
   const cards = {
     next: <AppCard className="panel home-next" as="section">
  <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))setInspectId(next.id);}}>
- <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} exercises`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
+ <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} exercises`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
  <WeekSchedule sessions={sessions} today={today} busy={busy} onInspect={setInspectId} onPlan={onCalendar}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,

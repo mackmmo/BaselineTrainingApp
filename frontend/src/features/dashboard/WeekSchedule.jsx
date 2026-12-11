@@ -1,10 +1,9 @@
-import {ActivityIcon} from '../../components/ActivityIcon.jsx';
 import React,{useState} from 'react';
 import {ChevronRight,Plus} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
 import {Button} from '../../components/ui/button.jsx';
 import {formatDuration,plannedMinutes} from '../../lib/duration.js';
-import {weekDates,sessionWorkoutNames,dayActivityTypes} from './homeData.js';
+import {weekDates,sessionWorkoutNames} from './homeData.js';
 
 export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
  const [selected,setSelected]=useState(today);
@@ -30,10 +29,7 @@ export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
      </TabsTrigger>;
     })}
    </TabsList>
-   <div className="week-strip-activities">
-    {days.map(day=><div key={day.date} className="week-strip-activity-group" aria-label={`Activities for ${dateLabel(day.date)}`}>
-     {dayActivityTypes(day.sessions).map(activity=><ActivityIcon key={activity} activity={activity}/>)}
-    </div>)}
+)}
    </div>
    {days.map((day,index)=><TabsContent key={day.date} value={day.date} className="mt-2 min-w-0">
     <div className="mb-1 flex items-center justify-between"><span className="text-xs font-medium">{new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})}{totals[index]>0&&` · ${formatDuration(totals[index])}`}</span>{onPlan&&<Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>onPlan(day.date)}><Plus className="size-3"/>Add</Button>}</div>

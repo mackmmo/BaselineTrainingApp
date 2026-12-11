@@ -43,3 +43,9 @@ export function sessionActivities(session) {
 export function dayActivityTypes(sessions) {
  return [...new Set(sessions.flatMap(sessionActivities))];
 }
+
+export function sessionActivityTitle(session) {
+ if(session.kind==='climbing')return {bouldering:'Bouldering',rope:'Route climbing',sport:'Sport climbing',trad:'Trad climbing'}[session.climbing_type]||'Climbing';
+ const activities=sessionActivities(session);
+ return activities.length?activities.map(activity=>activityTypes[activity]).join(' · '):'No activities';
+}
