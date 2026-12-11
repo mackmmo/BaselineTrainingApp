@@ -1,0 +1,74 @@
+from collections import defaultdict
+from datetime import timedelta
+from rest_framework import serializers
+from .models import Session
+
+ACTIVITY_LABELS = {'bouldering':'Bouldering','hangboarding':'Hangboarding','strength':'Strength','recovery':'Recovery','physical_therapy':'Physical Therapy','route_climbing':'Route climbing','campus_board':'Campus board','warm_up':'Warm-up','unclassified':'Unclassified'}
+
+class AnalyticsQuery(serializers.Serializer):
+    metric = serializers.ChoiceField(choices=['time','count','sessions','rpe'])
+    group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
+    start = serializers.DateField(required=False, allow_null=True, default=None)
+    end = serializers.DateField()
+    def validate(self, attrs):
+        if attrs['start'] and attrs['start'] > attrs['end']:
+            raise serializers.ValidationError('Start date must be on or before end date.')
+        if attrs['metric'] in ['sessions','rpe'] and attrs['group'] not in ['day','week','month']:
+            raise serializers.ValidationError('Session count and RPE must be grouped by date.')
+        return attrs
+
+def aggregate(user, query):
+    records = Session.objects.filter(user=user,status='completed',date__lte=query['end']).prefetch_related('workout_blocks')
+    if query['start']:
+        records = records.filter(date__gte=query['start'])
+    values, counts = defaultdict(float), defaultdict(int)
+    allocated_ms = unallocated_ms = 0
+    session_count = 0
+    group, metric = query['group'], query['metric']
+    def bucket(date):
+        if group == 'month': return date.strftime('%Y-%m')
+        if group == 'week': return (date-timedelta(days=date.weekday())).isoformat()
+        return date.isoformat()
+    def add(label, amount):
+        values[label] += amount
+        counts[label] += 1
+    for session in records:
+        session_count += 1
+        date_key = bucket(session.date)
+        if metric == 'sessions':
+            add(date_key, 1)
+            continue
+        if metric == 'rpe':
+            if session.effort is not None: add(date_key, session.effort)
+            continue
+        if metric == 'count':
+            for workout in session.workout_blocks.all():
+                if workout.dropped: continue
+                if group in ['activity','exercise']:
+                    for index, exercise in enumerate(workout.exercises):
+                        if workout.results and (index >= len(workout.results) or not workout.results[index].get('done')): continue
+                        label = ACTIVITY_LABELS.get(exercise.get('activity'),'Unclassified') if group == 'activity' else exercise['name']
+                        add(label, 1)
+                else:
+                    add({'workout':workout.name,'category':workout.category}.get(group,date_key), 1)
+            continue
+        timer = session.timer or {}
+        timings = timer.get('exercise_ms', {})
+        matched = 0
+        for workout in session.workout_blocks.all():
+            for exercise in workout.exercises:
+                duration = timings.get(exercise.get('id'), 0)
+                if not isinstance(duration, (float, int)) or duration <= 0: continue
+                matched += duration
+                label = {'activity':ACTIVITY_LABELS.get(exercise.get('activity'),'Unclassified'),'exercise':exercise['name'],'workout':workout.name,'category':workout.category}.get(group, date_key)
+                add(label, duration/60000)
+        # Keep older/manual totals and orphaned/deleted exercise time visible.
+        total = timer.get('elapsed_ms',0) if timer.get('started_at') is not None else (session.actual_minutes or 0)*60000
+        total = max(total, sum(v for v in timings.values() if isinstance(v,(int,float)) and v>0), matched)
+        remainder = max(0,total-matched)
+        if remainder: add(date_key if group in ['day','week','month'] else 'Unallocated time',remainder/60000)
+        allocated_ms += matched
+        unallocated_ms += remainder
+    data=[{'label':label,'value':amount/counts[label] if metric=='rpe' else amount,'count':counts[label]} for label,amount in values.items()]
+    data.sort(key=(lambda r:r['label']) if group in ['day','week','month'] else (lambda r:(-r['value'],r['label'])))
+    return {'data':data,'unit':'min' if metric=='time' else 'RPE' if metric=='rpe' else ('exercises' if group in ['activity','exercise'] else 'workouts') if metric=='count' else 'sessions','session_count':session_count,'allocated_minutes':allocated_ms/60000,'unallocated_minutes':unallocated_ms/60000}

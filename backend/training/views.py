@@ -173,3 +173,13 @@ def dashboard_preferences(request):
     settings = dict(serializer.data)
     DashboardPreference.objects.update_or_create(user=request.user, defaults={'settings':settings})
     return Response(settings)
+
+def csrf_failure(request, reason=''):
+    return JsonResponse({'detail':'Sign-in security check failed. Refresh the page and try again. If this continues, check that the frontend address is trusted by the server.'}, status=403)
+
+@api_view(['POST'])
+def analytics(request):
+    from .analytics import AnalyticsQuery, aggregate
+    query = AnalyticsQuery(data=request.data)
+    query.is_valid(raise_exception=True)
+    return Response(aggregate(request.user, query.validated_data))

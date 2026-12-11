@@ -15,8 +15,11 @@ export function forcePRs(rows){
  return [...groups.values()].sort((a,b)=>a.label.localeCompare(b.label));
 }
 
+export function weekDates(today){
+ const monday=new Date(today+'T12:00:00Z');monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));
+ return Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);});
+}
 export function upcomingWeek(sessions,today){
- const end=new Date(today+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+6);
- const through=end.toISOString().slice(0,10);
- return sessions.filter(s=>s.status==='planned'&&s.date>=today&&s.date<=through).sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id);
+ const dates=weekDates(today);
+ return sessions.filter(s=>s.date>=dates[0]&&s.date<=dates[6]).sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id);
 }

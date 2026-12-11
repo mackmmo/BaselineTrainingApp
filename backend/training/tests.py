@@ -423,3 +423,16 @@ class AnalyticsStorageTests(TestCase):
         migration.classify(apps,SimpleNamespace(connection=connection))
         w.refresh_from_db()
         self.assertEqual([e['activity'] for e in w.exercises],[activity,'unclassified','recovery'])
+
+class LocalLoginOriginTests(TestCase):
+    def test_development_port_5175_and_untrusted_origin(self):
+        User.objects.create_user('origin-test',password='OnlyForTests!123')
+        c=Client(enforce_csrf_checks=True)
+        token=c.get('/api/auth/').json()['csrf']
+        response=c.post('/api/auth/',{'username':'origin-test','password':'OnlyForTests!123'},content_type='application/json',HTTP_X_CSRFTOKEN=token,HTTP_ORIGIN='http://127.0.0.1:5175')
+        self.assertEqual(response.status_code,200,response.content)
+        blocked=Client(enforce_csrf_checks=True)
+        token=blocked.get('/api/auth/').json()['csrf']
+        response=blocked.post('/api/auth/',{'username':'origin-test','password':'OnlyForTests!123'},content_type='application/json',HTTP_X_CSRFTOKEN=token,HTTP_ORIGIN='https://untrusted.example')
+        self.assertEqual(response.status_code,403)
+        self.assertIn('security check',response.json()['detail'])

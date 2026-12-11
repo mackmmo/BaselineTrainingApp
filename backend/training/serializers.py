@@ -196,11 +196,22 @@ class TrainingGoalSerializer(serializers.ModelSerializer):
 class AnalyticsChartSerializer(serializers.Serializer):
     id = serializers.CharField(max_length=100)
     title = serializers.CharField(max_length=120)
-    metric = serializers.ChoiceField(choices=['time','sessions','rpe'])
+    metric = serializers.ChoiceField(choices=['time','count','sessions','rpe'])
     group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
     type = serializers.ChoiceField(choices=['bar','pie','line'])
 
+class WidgetPeriodSerializer(serializers.Serializer):
+    period = serializers.ChoiceField(choices=['week','month','28days','all','custom'])
+    start = serializers.DateField(allow_null=True)
+    end = serializers.DateField(allow_null=True)
+
+    def validate(self, attrs):
+        if attrs['period']=='custom' and (not attrs['start'] or not attrs['end'] or attrs['start']>attrs['end']):
+            raise serializers.ValidationError('Choose a start date on or before the end date.')
+        return attrs
+
 class DashboardSettingsSerializer(serializers.Serializer):
+    widgetPeriods = serializers.DictField(child=WidgetPeriodSerializer(), required=False)
     layout = serializers.ListField(child=serializers.CharField(max_length=120), max_length=19, required=False)
     widths = serializers.DictField(child=serializers.ChoiceField(choices=['half','full']), required=False)
 

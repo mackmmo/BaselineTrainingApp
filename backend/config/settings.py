@@ -14,6 +14,12 @@ FRONTEND_ORIGIN = os.environ.get('FRONTEND_ORIGIN', 'http://127.0.0.1:5173').rst
 CORS_ALLOWED_ORIGINS = [FRONTEND_ORIGIN]
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [FRONTEND_ORIGIN]
+if DEBUG:
+    # Vite can choose the next port when another local preview is running.
+    local_origins = [f'http://{host}:{port}' for host in ['localhost', '127.0.0.1'] for port in range(5173, 5176)]
+    CORS_ALLOWED_ORIGINS = list(dict.fromkeys([FRONTEND_ORIGIN, *local_origins]))
+    CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS.copy()
+CSRF_FAILURE_VIEW = 'training.views.csrf_failure'
 SIGNUP_CODE = os.environ.get('SIGNUP_CODE', '')
 INSTALLED_APPS = ['django.contrib.auth','django.contrib.contenttypes','django.contrib.sessions','django.contrib.staticfiles','corsheaders','rest_framework','training']
 MIDDLEWARE = ['django.middleware.security.SecurityMiddleware','whitenoise.middleware.WhiteNoiseMiddleware','corsheaders.middleware.CorsMiddleware','django.contrib.sessions.middleware.SessionMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.contrib.auth.middleware.AuthenticationMiddleware']

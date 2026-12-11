@@ -1,8 +1,6 @@
 import {Button} from './components/ui/button';
-import {Popover,PopoverTrigger,PopoverContent} from './components/ui/popover';
-import {ScrollArea} from './components/ui/scroll-area';
+import {Separator} from './components/ui/separator';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from './components/ui/dialog';
-import {ChevronDown} from 'lucide-react';
 import {DashboardGrid} from './DashboardGrid';
 import {AppAlert} from './components/app-ui';
 import {AppCard,AppButton,AppLabel,AppSelect,AppInput,Table,TableHeader,TableRow,TableHead,TableBody,TableCell} from './components/app-ui';
@@ -11,7 +9,7 @@ import { SessionInspect } from './SessionInspect';
 import { defaultDashboard, dashboardRange, periodSessions } from './dashboardData';
 import { api } from './api';
 import { SessionExercises } from './SessionExercises';
-import { nextUnstarted, goalDays, forcePRs, upcomingWeek } from './homeData.js';
+import { nextUnstarted, goalDays, forcePRs, upcomingWeek, weekDates } from './homeData.js';
 export function HomeDashboard({
   sessions,
   assessments,
@@ -34,11 +32,11 @@ export function HomeDashboard({
       if (saved) setSettings(saved);
     }).catch(e => setError(e.message)).finally(() => setPreferencesLoading(false));
   }, []);
-  const range = dashboardRange(settings, today);
+  const range = dashboardRange(settings.widgetPeriods?.summary||settings, today);
+  const historyRange=dashboardRange(settings.widgetPeriods?.history||settings,today);
   const [inspectId, setInspectId] = useState(null);
   const inspected = sessions.find(s => s.id === inspectId);
-  const [upcomingId, setUpcomingId] = useState('');
-  const [upcomingOpen,setUpcomingOpen]=useState(false);
+  const [selectedWeekDay,setSelectedWeekDay]=useState(null);
   const next = nextUnstarted(sessions),
     completed = sessions.filter(s => s.status === 'completed');
   const [goal, setGoal] = useState(null),
@@ -58,28 +56,31 @@ export function HomeDashboard({
     }).catch(e => setError(e.message));
   }, []);
   const upcoming = upcomingWeek(sessions,today);
-  const upcomingDays=Array.from({length:7},(_,offset)=>{
-    const date=new Date(today+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+offset);
-    const key=date.toISOString().slice(0,10);
+  const upcomingDays=weekDates(today).map(key=>{
+    const date=new Date(key+'T12:00:00Z');
     return {key,weekday:date.toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'}),label:date.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'}),sessions:upcoming.filter(s=>s.date===key)};
   });
-  const editingSession = sessions.find(s => s.status==='planned'&&s.id === Number(upcomingId));
+  const daySessions=sessions.filter(s=>s.date===selectedWeekDay).sort((a,b)=>(a.position||0)-(b.position||0)||a.id-b.id);
   const days = goal ? goalDays(today, goal.date) : null;
   const prs = forcePRs(assessments),
     pr = prs.find(x => x.id === prId) || prs[0];
   const week = periodSessions(sessions, range),
     rpes = week.filter(s => s.effort != null);
-  const history = [...week].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const history = [...periodSessions(sessions,historyRange)].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const cards = {
-    next: <AppCard className="panel home-next" as="section"><div className="flex items-center justify-between gap-3"><p className="eyebrow">Next Session</p><Popover open={upcomingOpen} onOpenChange={setUpcomingOpen}><PopoverTrigger asChild><Button type="button" variant="link" size="sm" className="h-auto px-0 text-xs" disabled={busy}>Upcoming sessions<ChevronDown className="size-3"/></Button></PopoverTrigger><PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)] p-0" aria-label="Upcoming sessions">
- <div className="border-b px-3 py-2 text-sm font-semibold">Upcoming sessions <span className="ml-1 text-xs font-normal text-muted-foreground">Next 7 days</span></div>
- <ScrollArea className="h-80 max-h-[65dvh] [&_[data-slot=scroll-area-viewport]>div]:!block">
-  {upcomingDays.map(day=><section key={day.key} aria-labelledby={`upcoming-${day.key}`} className="border-b last:border-b-0">
-   <div className="flex items-baseline justify-between gap-3 bg-muted/50 px-3 py-2"><h3 id={`upcoming-${day.key}`} className="text-sm font-semibold">{day.weekday}{day.key===today?' · Today':''}</h3><span className="text-xs text-muted-foreground">{day.label}</span></div>
-   {day.sessions.length?<ul className="m-0 list-none p-1">{day.sessions.map(s=><li key={s.id}><Button type="button" variant="ghost" disabled={busy} className="h-auto w-full justify-between gap-3 whitespace-normal px-2 py-2 text-left" onClick={()=>{setUpcomingOpen(false);setUpcomingId(String(s.id));}} aria-label={`Edit ${s.name} on ${day.weekday}, ${day.label}`}><span className="min-w-0 break-words text-sm">{s.name}</span><span className="shrink-0 text-xs text-muted-foreground">{s.minutes} min</span></Button></li>)}</ul>:<p className="m-0 px-3 py-2 text-xs text-muted-foreground">No sessions</p>}
-  </section>)}
- </ScrollArea>
-</PopoverContent></Popover></div>{next ? <><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.minutes} min · {next.exercises.length} exercises</p></div><div className="next-session-actions"><AppButton type="button" className="inspect-session-button" aria-label="Inspect next session" title="Session details" onClick={() => setInspectId(next.id)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></AppButton><AppButton className="primary" disabled={busy || !next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <><h2>No upcoming sessions</h2><AppButton onClick={onCalendar}>Open calendar</AppButton></>}</AppCard>,
+    next: <AppCard className="panel home-next" as="section">
+ <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))setInspectId(next.id);}}>
+ <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.minutes} min · {next.exercises.length} exercises</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || !next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
+ <Separator className="my-4" decorative={false}/>
+ <section aria-label="Week schedule"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="eyebrow m-0">Week Schedule</p><span className="text-xs text-muted-foreground">{upcomingDays[0].label} – {upcomingDays[6].label}</span></div>
+ <div><div className="week-snapshot-grid">
+ {upcomingDays.map(day=><Button key={day.key} type="button" variant="ghost" disabled={busy} className="week-snapshot-day h-auto flex-col items-stretch justify-start whitespace-normal px-1 py-2 text-left" data-today={day.key===today} aria-label={`View ${day.weekday}, ${day.label}`} onClick={()=>{setSelectedWeekDay(day.key);}}>
+  <span className="week-snapshot-weekday font-semibold">{day.weekday.slice(0,3)}</span><span className="week-snapshot-date text-xs font-normal text-muted-foreground">{Number(day.key.slice(-2))}</span>
+  {day.sessions.length?day.sessions.slice(0,2).map(s=><span key={s.id} className="week-snapshot-session" title={s.name}><span className="week-snapshot-name text-xs font-medium">{s.name}</span></span>):<span className="text-xs font-normal text-muted-foreground" aria-label="No sessions">—</span>}
+ {day.sessions.length>2&&<span className="text-xs text-muted-foreground">+{day.sessions.length-2}</span>}
+ </Button>)}
+ </div></div>
+</section></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
     summary: <AppCard className="panel" as="section"><h2>Period summary</h2><p className="muted">{range.label} · {scope}</p><dl className="home-week"><div><dt>Sessions completed</dt><dd>{week.length}</dd></div><div><dt>Logged minutes</dt><dd>{week.reduce((sum, s) => sum + (s.actual_minutes || 0), 0)}</dd></div><div><dt>Avg RPE</dt><dd>{rpes.length ? (rpes.reduce((sum, s) => sum + s.effort, 0) / rpes.length).toFixed(1) : '—'}</dd></div></dl></AppCard>,
     goal: <AppCard className="panel" as="section"><div className="home-card-line"><h2>Training goal</h2>{goal && !editing && <AppButton onClick={() => setEditing(true)}>Edit</AppButton>}</div>{goal && !editing ? <><h3>{goal.name}</h3><strong className="goal-countdown">{days > 0 ? `${Math.floor(days / 7)} weeks · ${days % 7} days` : days === 0 ? 'Starts today' : 'Goal date reached'}</strong><p className="muted">{goal.date}</p></> : <form onSubmit={async e => {
@@ -109,14 +110,14 @@ export function HomeDashboard({
                 const r = pr.records[type + ':' + hand];
                 return <TableCell key={hand}>{r ? <><strong>{r.value} {pr.unit}</strong><small>{r.date}</small></> : '—'}</TableCell>;
               })}</TableRow>)}</TableBody></Table></> : <p>No completed peak-force or 10-second-average assessments yet.</p>}</AppCard>,
-    history: <AppCard className="panel" as="section"><h2>Session history</h2><p className="muted">{range.label}</p>{!history.length ? <p>No completed sessions in this period.</p> : <><div className="compact-history">{history.slice(0, historyLimit).map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date} · {s.actual_minutes} min · RPE {s.effort ?? '—'}</small></div><AppButton type="button" className="trash-button" disabled={busy} aria-label={`Delete ${s.name} on ${s.date}`} title="Delete workout session" onClick={() => onDelete(s)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg></AppButton></article>)}</div>{historyLimit < history.length && <AppButton onClick={() => setHistoryLimit(n => n + 8)}>Show more</AppButton>}</>}</AppCard>
+    history: <AppCard className="panel" as="section"><h2>Session history</h2><p className="muted">{historyRange.label}</p>{!history.length ? <p>No completed sessions in this period.</p> : <><div className="compact-history">{history.slice(0, historyLimit).map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date} · {s.actual_minutes} min · RPE {s.effort ?? '—'}</small></div><AppButton type="button" className="trash-button" disabled={busy} aria-label={`Delete ${s.name} on ${s.date}`} title="Delete workout session" onClick={() => onDelete(s)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg></AppButton></article>)}</div>{historyLimit < history.length && <AppButton onClick={() => setHistoryLimit(n => n + 8)}>Show more</AppButton>}</>}</AppCard>
   };
-  return <div className="home-dashboard">{inspected && <SessionInspect session={inspected} onClose={() => setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />}{error && <AppAlert>{error}</AppAlert>}{editingSession&&<Dialog open onOpenChange={open=>{if(!open)setUpcomingId('');}}><DialogContent className="sm:max-w-2xl" aria-describedby={undefined}><DialogHeader><DialogTitle>{editingSession.name}</DialogTitle></DialogHeader><div key={editingSession.id}><form onSubmit={e => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          onEditSession(editingSession, {
-            name: data.get('name').trim(),
-            date: data.get('date')
-          });
-        }}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={busy} defaultValue={editingSession.name} /></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={busy} defaultValue={editingSession.date} /></AppLabel></div><AppButton disabled={busy}>Save session</AppButton></form><SessionExercises session={editingSession} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} /><AppButton className="text-button danger" disabled={busy} onClick={() => onDelete(editingSession)}>Delete session</AppButton></div></DialogContent></Dialog>}<section className="home-session-header" aria-label="Upcoming training">{cards.next}</section><DashboardGrid settings={settings} onChange={setSettings} cards={cards} sessions={sessions} range={range} today={today} scope={scope} loading={preferencesLoading}/>{!settings.visible.length && <p className="muted">Choose sections in Edit dashboard to build your dashboard.</p>}</div>;
+  return <div className="home-dashboard">{inspected && <SessionInspect session={inspected} onClose={() => setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />}{error && <AppAlert>{error}</AppAlert>}{selectedWeekDay&&<Dialog open onOpenChange={open=>{if(!open)setSelectedWeekDay(null);}}><DialogContent className="sm:max-w-2xl" aria-describedby={undefined}><DialogHeader><DialogTitle>{new Date(selectedWeekDay+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'})}</DialogTitle></DialogHeader>
+ {daySessions.length?daySessions.map(session=><section key={session.id} className="week-day-session"><h3>{session.name}</h3><p className="text-xs text-muted-foreground">{session.status==='completed'?'Completed':session.status==='in_progress'?'In progress':'Scheduled'}</p>
+ {session.status!=='completed'&&<form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);onEditSession(session,{name:data.get('name').trim(),date:data.get('date')});}}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={busy} defaultValue={session.name}/></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={busy} defaultValue={session.date}/></AppLabel></div><AppButton disabled={busy}>Save session</AppButton></form>}
+ <SessionExercises session={session} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>
+ <AppButton className="text-button danger" disabled={busy} onClick={()=>onDelete(session)}>Delete session</AppButton>
+ </section>):<p className="text-sm text-muted-foreground">No sessions scheduled.</p>}
+ <Button type="button" variant="outline" onClick={()=>onCalendar(selectedWeekDay)}>Open day in calendar</Button>
+ </DialogContent></Dialog>}<section className="home-session-header" aria-label="Upcoming training">{cards.next}</section><DashboardGrid settings={settings} onChange={setSettings} cards={cards} sessions={sessions} range={range} today={today} scope={scope} loading={preferencesLoading}/>{!settings.visible.length && <p className="muted">Use Add widget to build your dashboard.</p>}</div>;
 }
