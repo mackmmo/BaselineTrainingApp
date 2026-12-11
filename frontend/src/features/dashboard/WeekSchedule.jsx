@@ -29,8 +29,6 @@ export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
      </TabsTrigger>;
     })}
    </TabsList>
-)}
-   </div>
    {days.map((day,index)=><TabsContent key={day.date} value={day.date} className="mt-2 min-w-0">
     <div className="mb-1 flex items-center justify-between"><span className="text-xs font-medium">{new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})}{totals[index]>0&&` · ${formatDuration(totals[index])}`}</span>{onPlan&&<Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>onPlan(day.date)}><Plus className="size-3"/>Add</Button>}</div>
     {day.sessions.length?<div className="divide-y">{day.sessions.map(session=><Button key={session.id} variant="ghost" disabled={busy} className="h-auto w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onInspect(session.id)}><span className="min-w-0 text-sm font-medium">{sessionWorkoutNames(session).join(' · ')}</span><span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{plannedMinutes(session)>0?formatDuration(plannedMinutes(session)):'—'}<ChevronRight className="size-3.5"/></span></Button>)}</div>:<p className="py-3 text-sm text-muted-foreground">Nothing planned.</p>}
