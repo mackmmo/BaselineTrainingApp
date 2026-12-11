@@ -39,3 +39,7 @@ export function sessionActivities(session) {
   : session.exercises || [];
  return [...new Set(exercises.map(exercise => Object.hasOwn(activityTypes, exercise.activity) ? exercise.activity : 'unclassified'))];
 }
+
+export function dayActivityTypes(sessions) {
+ return [...new Set(sessions.flatMap(sessionActivities))];
+}

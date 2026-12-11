@@ -241,14 +241,21 @@ class TrainingGoalSerializer(serializers.ModelSerializer):
 
 
 class AnalyticsChartSerializer(serializers.Serializer):
+    measurement = serializers.ChoiceField(choices=['peak_force','ten_second'],required=False)
+    hand_display = serializers.ChoiceField(choices=['separate','combined','left','right'],required=False)
+    strength_mode = serializers.ChoiceField(choices=['force','relative'],required=False)
+    grip = serializers.CharField(max_length=80,allow_blank=True,required=False)
+    edge_mm = serializers.FloatField(min_value=0.1,required=False)
+    unit = serializers.ChoiceField(choices=['kg','lb'],required=False)
+
     id = serializers.CharField(max_length=100)
     title = serializers.CharField(max_length=120)
-    metric = serializers.ChoiceField(choices=['time','count','sessions','rpe'])
+    metric = serializers.ChoiceField(choices=['time','count','sessions','rpe','finger_strength'])
     group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
     type = serializers.ChoiceField(choices=['bar','pie','line'])
 
 class WidgetPeriodSerializer(serializers.Serializer):
-    period = serializers.ChoiceField(choices=['week','month','28days','all','custom'])
+    period = serializers.ChoiceField(choices=['week','lastweek','month','year','28days','all','custom'])
     start = serializers.DateField(allow_null=True)
     end = serializers.DateField(allow_null=True)
 
@@ -263,7 +270,7 @@ class DashboardSettingsSerializer(serializers.Serializer):
     widths = serializers.DictField(child=serializers.ChoiceField(choices=['third','half','full']), required=False)
 
     charts = AnalyticsChartSerializer(many=True, required=False, max_length=12)
-    period = serializers.ChoiceField(choices=['week','month','28days','all','custom'])
+    period = serializers.ChoiceField(choices=['week','lastweek','month','year','28days','all','custom'])
     start = serializers.DateField(allow_null=True)
     end = serializers.DateField(allow_null=True)
     order = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','sessions','time','rpe','goal','prs','history']))

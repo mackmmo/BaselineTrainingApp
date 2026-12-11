@@ -24,3 +24,12 @@ test('legacy summary becomes three independent indicators without losing chart l
  assert.deepEqual(normalizeDashboard(migrated),migrated);
  assert.deepEqual(normalizeDashboard({...old,visible:['history']}).visible,['history']);
 });
+
+test('named reporting ranges use correct calendar boundaries',()=>{
+ assert.deepEqual(dashboardRange({period:'lastweek'},'2027-01-03'),{start:'2026-12-21',end:'2026-12-27',label:'Last Week'});
+ assert.deepEqual(dashboardRange({period:'lastweek'},'2027-01-04'),{start:'2026-12-28',end:'2027-01-03',label:'Last Week'});
+ assert.deepEqual(dashboardRange({period:'year'},'2026-12-11'),{start:'2026-01-01',end:'2026-12-11',label:'This Year'});
+ assert.equal(dashboardRange({period:'month'},'2026-12-11').label,'Month to Date');
+ assert.equal(dashboardRange({period:'week'},'2026-12-11').label,'This Week');
+ assert.equal(dashboardRange({period:'28days'},'2026-12-11').label,'Last 28 Days');
+});

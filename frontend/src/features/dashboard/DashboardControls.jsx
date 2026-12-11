@@ -1,3 +1,4 @@
+import {dashboardPeriods} from './dashboardData.js';
 import {AppAlert} from '../../components/app-ui.jsx';
 import {AppButton,AppLabel,AppSelect,AppInput} from '../../components/app-ui.jsx';
 import React, { useState } from 'react';
@@ -38,7 +39,7 @@ export function DashboardControls({
  <AppLabel>Reporting period<AppSelect value={draft.period} onChange={e => setDraft({
           ...draft,
           period: e.target.value
-        })}><option value="week">This week</option><option value="month">This month</option><option value="28days">Last 28 days</option><option value="all">All time</option><option value="custom">Custom dates</option></AppSelect></AppLabel>
+        })}>{Object.entries(dashboardPeriods).map(([value,label])=><option key={value} value={value}>{label}</option>)}</AppSelect></AppLabel>
  {draft.period === 'custom' && <div className="form-row"><AppLabel>From<AppInput type="date" required value={draft.start || ''} onChange={e => setDraft({
             ...draft,
             start: e.target.value

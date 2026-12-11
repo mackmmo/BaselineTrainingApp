@@ -220,6 +220,13 @@ def analytics(request):
     return Response(aggregate(request.user, query.validated_data))
 
 class TrainingCheckInViewSet(viewsets.GenericViewSet):
+    @action(detail=False, methods=['get'], url_path='due')
+    def due(self, request):
+        from .checkins import CheckInInput, home_checkin_due
+        payload=CheckInInput(data={'date':request.query_params.get('date'),'skipped':True})
+        payload.is_valid(raise_exception=True)
+        return Response({'due':home_checkin_due(request.user,payload.validated_data['date'])})
+
     def list(self, request):
         return Response(self.get_serializer(self.get_queryset(),many=True).data)
     def retrieve(self, request, pk=None):
@@ -250,3 +257,26 @@ def health_preferences(request):
     data=HealthFrequencyInput(data=request.data);data.is_valid(raise_exception=True)
     row,_=HealthCheckPreference.objects.update_or_create(user=request.user,defaults=data.validated_data)
     return Response({'frequency':row.frequency})
+
+
+@api_view(['GET','PUT'])
+def profile(request):
+    from decimal import Decimal
+    from .models import UserProfile
+    from rest_framework import serializers
+    from django.db import transaction
+    class Input(serializers.Serializer):
+        first_name=serializers.CharField(max_length=150,allow_blank=True)
+        last_name=serializers.CharField(max_length=150,allow_blank=True)
+        email=serializers.EmailField(allow_blank=True)
+        weight=serializers.DecimalField(max_digits=6,decimal_places=2,min_value=Decimal('0.01'),allow_null=True)
+        weight_unit=serializers.ChoiceField(choices=['kg','lb'])
+    row=UserProfile.objects.filter(user=request.user).first()
+    if request.method=='PUT':
+        data=Input(data=request.data);data.is_valid(raise_exception=True)
+        values=data.validated_data
+        with transaction.atomic():
+            for field in ['first_name','last_name','email']:setattr(request.user,field,values[field])
+            request.user.save(update_fields=['first_name','last_name','email'])
+            row,_=UserProfile.objects.update_or_create(user=request.user,defaults={field:values[field] for field in ['weight','weight_unit']})
+    return Response({'username':request.user.username,'first_name':request.user.first_name,'last_name':request.user.last_name,'email':request.user.email,'weight':str(row.weight) if row and row.weight is not None else None,'weight_unit':row.weight_unit if row else 'kg'})

@@ -21,12 +21,21 @@ class CheckInInput(serializers.Serializer):
         if not attrs.get('new_injury'): attrs['injury_notes']=''
         return attrs
 
+def home_checkin_due(user,today):
+    frequency=HealthCheckPreference.objects.filter(user=user).values_list('frequency',flat=True).first() or 'weekly'
+    interval={'daily':1,'weekly':7,'biweekly':14}.get(frequency)
+    if interval is None: return False
+    latest=TrainingCheckIn.objects.filter(user=user,skipped=False).order_by('-recorded_date').values_list('recorded_date',flat=True).first()
+    return latest is None or (today-latest).days>=interval
+
+
 def due_checkin(session,today):
     if session.kind!='training' or session.status!='planned': return None
     cycle=session.cycle if session.cycle_id else Cycle.objects.filter(user=session.user,start__lte=today,end__gte=today).order_by('-start','id').first()
     if not cycle or not cycle.start<=today<=cycle.end: return None
     frequency=HealthCheckPreference.objects.filter(user=session.user).values_list('frequency',flat=True).first() or 'weekly'
     if frequency=='off':return None
+    if frequency!='every_workout' and not home_checkin_due(session.user,today):return None
     records=TrainingCheckIn.objects.filter(user=session.user,source='prompt')
     if frequency in ['every_workout','daily']:
         if frequency=='every_workout':

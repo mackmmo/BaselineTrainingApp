@@ -72,6 +72,13 @@ export function Assessments({
       onHandled();
     }
   }, [initialRecord]);
+  const [profileWeight,setProfileWeight]=useState(null);
+  useEffect(()=>{let active=true;api('profile/').then(p=>{if(active)setProfileWeight(p);}).catch(()=>{});return()=>{active=false;};},[]);
+  useEffect(()=>{
+    const currentDate=new Date().toLocaleDateString('en-CA');
+    if(!profileWeight?.weight||draft.status!=='completed'||draft.date!==currentDate||initialRecord?.status==='completed')return;
+    setDraft(d=>d.bodyweight!==''&&d.bodyweight!=null?d:{...d,bodyweight:(Number(profileWeight.weight)*(profileWeight.weight_unit===d.unit?1:d.unit==='lb'?2.2046226218:1/2.2046226218)).toFixed(2)});
+  },[profileWeight,draft.status,draft.date,initialRecord]);
   const shown = rows.filter(x => (!cycleId || String(x.cycle) === String(cycleId)) && (filter === 'all' || x.protocol === filter)).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   async function save(e) {
     e.preventDefault();
@@ -154,7 +161,8 @@ export function Assessments({
               [key]: e.target.value
             })} /></AppLabel>)}</div></>}<AppLabel>Unit<AppSelect value={draft.unit} onChange={e => setDraft({
           ...draft,
-          unit: e.target.value
+          unit: e.target.value,
+          ...Object.fromEntries(['bodyweight','load','left_load','right_load'].map(key=>[key,draft[key]===''||draft[key]==null?draft[key]:(Number(draft[key])*(e.target.value==='lb'?2.2046226218:1/2.2046226218)).toFixed(2)]))
         })}><option value="kg">{draft.protocol === 'force_sensor' ? 'kgf' : 'kg'}</option><option value="lb">{draft.protocol === 'force_sensor' ? 'lbf' : 'lb'}</option></AppSelect></AppLabel>
     {draft.status === 'completed' && <AppLabel>Bodyweight ({draft.unit}, optional)<AppInput type="number" min="0.01" max="9999.99" step="0.01" value={draft.bodyweight ?? ''} onChange={e => setDraft({
           ...draft,

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 533" fill="#20271f">
+  <title>Campus board: climber reaching between rungs with feet off</title>
+  <rect x="148" y="63" width="234" height="25" rx="7"/>
+  <rect x="148" y="130" width="234" height="25" rx="7"/>
+  <rect x="148" y="197" width="234" height="25" rx="7"/>
+  <circle cx="273" cy="264" r="30"/>
+  <g fill="none" stroke="#20271f" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M207 212L208 283L250 317M328 145L345 247L296 317" stroke-width="22"/>
+    <path d="M273 318L278 384" stroke-width="37"/>
+    <path d="M270 382L235 430L254 483M286 382L322 424L339 471" stroke-width="26"/>
+    <path d="M254 483H237M339 471H356" stroke-width="17"/>
+  </g>
+</svg>

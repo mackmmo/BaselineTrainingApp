@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 533" fill="#20271f">
+  <title>Bouldering: climber hanging with both feet off the rock</title>
+  <path d="M0 0H409.29V1.43Q210 260 135 290Q60 320 .78 528.29L0 533Z"/>
+  <circle cx="322" cy="221" r="30"/>
+  <g fill="none" stroke="#20271f" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M255 185L260 247L313 275M300 136L344 175L355 191" stroke-width="21"/>
+    <path d="M355 191L364 252L326 277" stroke-width="21"/>
+    <path d="M320 275L335 310L356 338" stroke-width="34"/>
+    <path d="M354 336L410 351L444 315" stroke-width="25"/>
+    <path d="M350 341L366 404L420 433" stroke-width="25"/>
+    <path d="M444 315L459 313M420 433L436 432" stroke-width="16"/>
+  </g>
+</svg>
+

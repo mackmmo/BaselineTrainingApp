@@ -100,3 +100,9 @@ class TrainingCheckIn(models.Model):
     new_injury = models.BooleanField(null=True, blank=True)
     injury_notes = models.CharField(max_length=300, blank=True)
     sore_areas = models.JSONField(default=list, blank=True)
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='training_profile')
+    weight = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    weight_unit = models.CharField(max_length=2, choices=[('kg','kg'),('lb','lb')], default='kg')

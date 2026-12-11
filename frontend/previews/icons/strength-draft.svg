@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 533" fill="#20271f">
+  <title>Strength: dumbbell</title>
+  <g transform="rotate(-35 265 266.5)">
+    <rect x="165" y="245" width="200" height="43" rx="8"/>
+    <rect x="117" y="161" width="54" height="211" rx="12"/>
+    <rect x="76" y="199" width="38" height="135" rx="9"/>
+    <rect x="359" y="161" width="54" height="211" rx="12"/>
+    <rect x="416" y="199" width="38" height="135" rx="9"/>
+  </g>
+</svg>

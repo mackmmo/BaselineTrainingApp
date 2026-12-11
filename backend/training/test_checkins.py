@@ -91,3 +91,21 @@ class CheckInTests(TestCase):
             self.assertIsNone(response.data['session'])
         self.assertEqual(TrainingCheckIn.objects.filter(source='manual').count(),2)
         self.assertEqual(self.client.post('/api/check-ins/',{'date':str(self.today),'skipped':True},format='json').status_code,400)
+
+    def test_home_due_frequency_and_manual_completion(self):
+        url=f'/api/check-ins/due/?date={self.today}'
+        for frequency in ['off','every_workout']:
+            self.client.put('/api/health-preferences/',{'frequency':frequency},format='json')
+            self.assertFalse(self.client.get(url).data['due'])
+        for frequency,days in [('daily',1),('weekly',7),('biweekly',14)]:
+            TrainingCheckIn.objects.all().delete()
+            self.client.put('/api/health-preferences/',{'frequency':frequency},format='json')
+            self.assertTrue(self.client.get(url).data['due'])
+            saved=self.client.post('/api/check-ins/',{'date':str(self.today),'recovery':3,'new_injury':False},format='json')
+            self.assertEqual(saved.status_code,201,saved.data)
+            self.assertFalse(self.client.get(url).data['due'])
+            TrainingCheckIn.objects.update(recorded_date=self.today-timedelta(days=days-1))
+            self.assertFalse(self.client.get(url).data['due'])
+            TrainingCheckIn.objects.update(recorded_date=self.today-timedelta(days=days))
+            self.assertTrue(self.client.get(url).data['due'])
+        self.assertEqual(self.client.get('/api/check-ins/due/?date=bad').status_code,400)

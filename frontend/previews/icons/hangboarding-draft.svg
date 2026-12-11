@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 533" fill="#20271f">
+  <title>Hangboarding: climber hanging from a fingerboard</title>
+  <path transform="translate(265 174) scale(.65 .7) translate(-265 -139)" fill-rule="evenodd" d="M112 37H418Q438 37 438 57V119Q438 139 418 139H112Q92 139 92 119V57Q92 37 112 37ZM126 68V91Q126 98 133 98H190Q197 98 197 91V68ZM229 68V91Q229 98 236 98H294Q301 98 301 91V68ZM333 68V91Q333 98 340 98H397Q404 98 404 91V68Z"/>
+  <circle cx="265" cy="225" r="30"/>
+  <g fill="none" stroke="#20271f" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M205 164L207 233L239 282M325 164L323 233L291 282" stroke-width="22"/>
+    <path d="M265 280V358" stroke-width="37"/>
+    <path d="M256 355L230 415L252 473M274 355L300 415L278 473" stroke-width="26"/>
+    <path d="M252 473H234M278 473H296" stroke-width="17"/>
+  </g>
+</svg>
+
+
