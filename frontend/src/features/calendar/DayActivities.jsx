@@ -1,4 +1,3 @@
-import {climbingLabel} from '../sessions/ClimbingSession.jsx';
 import {AppCard,AppButton,Disclosure} from '../../components/app-ui.jsx';
 import React,{useState} from 'react';
 import {SessionInspect} from '../sessions/SessionInspect.jsx';
@@ -40,7 +39,7 @@ export function DayActivities({
     }, index) => <AppCard className="workout-card" key={key} data-sort-item as="article">
     <div className="card-top"><span className="eyebrow">{kind === 'session' ? s.category : 'Assessment'}</span><DragHandle name={kind === 'session' ? s.name : protocols[s.protocol]} index={index} count={visible.length} disabled={busy} onMove={to => moveActivity(index, to)} /></div>
     {kind === 'session' ? <>
-      <div className="flex items-center justify-between gap-2"><h3 className="min-w-0"><AppButton variant="link" className="h-auto p-0 text-left whitespace-normal font-semibold" onClick={()=>setInspectId(s.id)}>{s.name}</AppButton></h3><AppButton variant="ghost" size="icon" aria-label={`View session details for ${s.name}`} onClick={()=>setInspectId(s.id)}><Search aria-hidden="true"/></AppButton></div><p className="mono">{s.kind==='climbing'?climbingLabel(s):`${s.minutes} MIN · ${s.exercises.length} EXERCISES`}</p>
+      <div className="flex items-center justify-between gap-2"><h3 className="min-w-0"><AppButton variant="link" className="h-auto p-0 text-left whitespace-normal font-semibold" onClick={()=>setInspectId(s.id)}>{s.name}</AppButton></h3><AppButton variant="ghost" size="icon" aria-label={`View session details for ${s.name}`} onClick={()=>setInspectId(s.id)}><Search aria-hidden="true"/></AppButton></div><>{s.kind!=='climbing'&&<p className="mono">{s.minutes} MIN · {s.exercises.length} EXERCISES</p>}</>
       <SessionExercises session={s} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />
       <AppButton className="primary" disabled={busy || s.kind!=='climbing' && s.status === 'planned' && !s.exercises.length} onClick={() => onBegin(s)}>{s.status === 'completed' ? 'View results' : s.status === 'in_progress' ? 'Resume' : 'Start'}</AppButton>
       <AppButton className="text-button danger" disabled={busy} onClick={() => onDelete(s)}>Delete session</AppButton>

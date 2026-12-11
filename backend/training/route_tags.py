@@ -1,0 +1,2 @@
+"""Canonical route descriptors accepted by the route log."""
+ROUTE_TAGS = ['Technical', 'Powerful', 'One-move-wonder', 'Pockets', 'Crimps', 'Slopers', 'Slab', 'Pinches', 'Sustained', 'Pumpy', 'Short', 'Long', 'Scary', 'Soft', 'Sandbagged', 'Classic', 'Balance', 'High-steps', 'Dyno', 'Deadpoint', 'Hot-temps', 'Cold-temps', 'Weakness', 'Strength', 'Sharp', 'Heinous', 'Steep', 'Fun', 'Injury', 'Hard-fight', 'Tired', 'Beta-intensive']

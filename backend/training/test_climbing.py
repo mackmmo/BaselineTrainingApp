@@ -87,3 +87,54 @@ class ClimbingSessionTests(TestCase):
         self.assertEqual(result['data'],[])
         self.client.force_authenticate(User.objects.create_user('analytics-other'))
         self.assertEqual(self.client.post('/api/analytics/',{'metric':'count','group':'workout','end':'2026-12-10'},format='json').data['data'],[])
+
+    def test_route_grades_and_outcomes(self):
+        item=self.create('indoor','rope').data
+        url=f"/api/sessions/{item['id']}/"
+        row={'grade_system':'yds','grade':'5.6','outcome':'redpoint'}
+        for grade in ['5.6','5.9','5.10a','5.14d']:
+            for outcome in ['attempted','flash','onsight','redpoint']:
+                response=self.client.patch(url,{'climbs':[{**row,'grade':grade,'outcome':outcome}]},format='json')
+                self.assertEqual(response.status_code,200,response.data)
+                self.assertEqual(response.data['climbs'][0]['outcome'],outcome)
+        for grade in ['5.5','5.10','5.14e','5.15a','V4']:
+            self.assertEqual(self.client.patch(url,{'climbs':[{**row,'grade':grade}]},format='json').status_code,400)
+        self.assertEqual(self.client.patch(url,{'climbs':[{**row,'grade_system':'french','grade':'6a'}]},format='json').status_code,400)
+        boulder=self.create().data
+        self.assertEqual(self.client.patch(f"/api/sessions/{boulder['id']}/",{'climbs':[{'grade_system':'v','grade':'V4','outcome':'flash'}]},format='json').status_code,200)
+
+    def test_historical_grades_survive_unrelated_updates(self):
+        item=self.create('outdoor','sport').data
+        Session.objects.filter(pk=item['id']).update(climbs=[{'name':'Old route','grade_system':'french','grade':'6a','outcome':'sent','quantity':1,'attempts':1}])
+        response=self.client.patch(f"/api/sessions/{item['id']}/",{'notes':'Retain old grade'},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.data['climbs'][0]['grade'],'6a')
+
+    def test_climbing_planned_duration_persists_and_is_not_actual_time(self):
+        response=self.client.post('/api/sessions/',{'date':'2026-12-11','kind':'climbing','climbing_location':'indoor','climbing_type':'rope','minutes':150},format='json')
+        self.assertEqual(response.status_code,201,response.data)
+        self.assertEqual(response.data['minutes'],150)
+        self.assertIsNone(response.data['actual_minutes'])
+        url=f"/api/sessions/{response.data['id']}/"
+        response=self.client.patch(url,{'minutes':75},format='json')
+        self.assertEqual(response.data['minutes'],75)
+        for minutes in [0,-1,1441]:
+            self.assertEqual(self.client.patch(url,{'minutes':minutes},format='json').status_code,400)
+
+    def test_route_tags_persist_validate_and_remain_optional(self):
+        from .route_tags import ROUTE_TAGS
+        for location, style, grade, system in [('indoor','rope','5.10a','yds'),('outdoor','bouldering','V4','v')]:
+            item=self.create(location,style).data
+            url=f"/api/sessions/{item['id']}/"
+            row={'name':'Tagged climb','grade':grade,'grade_system':system,'tags':ROUTE_TAGS}
+            response=self.client.patch(url,{'climbs':[row]},format='json')
+            self.assertEqual(response.status_code,200,response.data)
+            self.assertEqual(self.client.get(url).data['climbs'][0]['tags'],ROUTE_TAGS)
+            self.client.patch(url,{'notes':'Keep tags'},format='json')
+            self.assertEqual(self.client.get(url).data['climbs'][0]['tags'],ROUTE_TAGS)
+            response=self.client.patch(url,{'climbs':[{**row,'tags':['Technical','Technical']}]},format='json')
+            self.assertEqual(response.data['climbs'][0]['tags'],['Technical'])
+            for invalid in [['Unknown tag'], 'Technical', [None]]:
+                self.assertEqual(self.client.patch(url,{'climbs':[{**row,'tags':invalid}]},format='json').status_code,400)
+            response=self.client.patch(url,{'climbs':[{**row,'tags':[]}]},format='json')
+            self.assertEqual(response.data['climbs'][0]['tags'],[])

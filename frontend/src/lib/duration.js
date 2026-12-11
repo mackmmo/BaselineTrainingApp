@@ -1,0 +1,9 @@
+export function formatDuration(minutes) {
+ const total=Math.max(0,Math.round(Number(minutes)||0));
+ const hours=Math.floor(total/60), remainder=total%60;
+ return hours?`${hours}h${remainder?` ${remainder}m`:''}`:`${total}m`;
+}
+export function plannedMinutes(session) {
+ if(session.kind==='climbing'||!Array.isArray(session.workouts))return Math.max(0,Number(session.minutes)||0);
+ return session.workouts.filter(w=>!w.dropped).reduce((sum,w)=>sum+Math.max(0,Number(w.minutes)||0),0);
+}

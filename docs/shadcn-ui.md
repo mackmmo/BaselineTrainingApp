@@ -21,3 +21,15 @@ From the repository root, run the Django server with DEBUG=true and the local SQ
 
 Validated: production build; frontend unit tests; Django training tests; local browser Home, calendar day details at mobile/desktop widths, session/assessment dialogs, exercise editor Apply changes, keyboard exercise reordering, dashboard checkbox/reorder controls, and confirmation cancellation. Browser inspection reported no console errors or warnings at the end. Pointer drag behavior is retained, but this pass did not test it on physical touch hardware.
 
+
+## Charts
+
+Dashboard bar, donut, and line charts and the Health Check recovery trend use the
+official shadcn `ChartContainer`, tooltip, and legend components with Recharts 3.
+The shared renderer lives in `src/components/charts/` and is loaded on demand.
+Charts resize with their cards, use compact fixed plot heights, and expose full
+labels and exact values through tooltips and an expandable Data table. Long bar
+series scroll within the chart rather than stretching the dashboard. Existing
+analytics queries, saved chart settings, and period controls are unchanged.
+
+Source: https://ui.shadcn.com/docs/components/radix/chart

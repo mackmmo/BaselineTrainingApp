@@ -1,4 +1,5 @@
 from .activities import ACTIVITIES
+from .route_tags import ROUTE_TAGS
 from rest_framework import serializers
 from .models import Cycle, Workout, Session, Assessment, TrainingGoal
 
@@ -59,12 +60,17 @@ class WorkoutTimerSerializer(serializers.Serializer):
         return attrs
 
 class ClimbSerializer(serializers.Serializer):
+    tags = serializers.ListField(child=serializers.ChoiceField(choices=ROUTE_TAGS), required=False, max_length=len(ROUTE_TAGS))
+
+    def validate_tags(self, value):
+        return list(dict.fromkeys(value))
+
     name = serializers.CharField(max_length=120, allow_blank=True, required=False, default='')
     grade = serializers.CharField(max_length=30)
     grade_system = serializers.ChoiceField(choices=['v','font','yds','french','uiaa','british','australian','other'])
     attempts = serializers.IntegerField(min_value=1, max_value=999, default=1)
     quantity = serializers.IntegerField(min_value=1, max_value=999, default=1)
-    outcome = serializers.ChoiceField(choices=['attempted','sent','flash','onsight'], default='sent')
+    outcome = serializers.ChoiceField(choices=['attempted','sent','flash','onsight','redpoint'], default='redpoint')
 
 class SessionSerializer(serializers.ModelSerializer):
     climbs = ClimbSerializer(many=True, required=False, max_length=200)
@@ -140,17 +146,20 @@ class SessionSerializer(serializers.ModelSerializer):
     exercises = ExerciseSerializer(many=True, read_only=True)
     results = ResultSerializer(many=True, required=False)
     effort = serializers.IntegerField(min_value=1,max_value=10,allow_null=True,required=False)
+    minutes = serializers.IntegerField(min_value=1,max_value=1440,required=False)
     actual_minutes = serializers.IntegerField(min_value=1,max_value=1440,allow_null=True,required=False)
     class Meta:
         model = Session
         exclude = ['user']
-        read_only_fields = ['category','minutes','exercises']
+        read_only_fields = ['category','exercises']
     def validate_cycle(self, value):
         if value and value.user_id != self.context['request'].user.id:
             raise serializers.ValidationError('Invalid cycle.')
         return value
     def validate(self, attrs):
         kind = attrs.get('kind', getattr(self.instance,'kind','training'))
+        if kind != 'climbing':
+            attrs.pop('minutes', None)  # Training duration is derived from workout snapshots.
         if self.instance and kind != self.instance.kind:
             raise serializers.ValidationError('Session type cannot be changed.')
         location = attrs.get('climbing_location', getattr(self.instance,'climbing_location',''))
@@ -161,6 +170,13 @@ class SessionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError('Choose a valid climbing location and type.')
             if any(key in attrs for key in ['delete_exercise','exercise_order']) or attrs.get('results'):
                 raise serializers.ValidationError('Climbing sessions do not contain workout exercises.')
+            if 'climbs' in attrs:
+                import re
+                expected_system = 'v' if climbing_type == 'bouldering' else 'yds'
+                grade_pattern = r'V(B|[0-9]{1,2})([+-])?' if climbing_type == 'bouldering' else r'5\.([6-9]|1[0-4][a-d])'
+                for row in climbs:
+                    if row['grade_system'] != expected_system or not re.fullmatch(grade_pattern, row['grade']):
+                        raise serializers.ValidationError('Use V grades for bouldering or YDS grades from 5.6 to 5.14d for routes.')
             systems = ['v','font','other'] if climbing_type=='bouldering' else ['yds','french','uiaa','british','australian','other']
             if any(row['grade_system'] not in systems for row in climbs):
                 raise serializers.ValidationError('Grading system does not match the climbing type.')
