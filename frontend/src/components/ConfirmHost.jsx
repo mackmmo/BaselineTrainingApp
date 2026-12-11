@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogAction,AlertDialogCancel} from './ui/alert-dialog';
+import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogAction,AlertDialogCancel} from './ui/alert-dialog.jsx';
 let show;
 export function confirmAction(message){return new Promise(resolve=>{if(show)show({message,resolve});else resolve(false);});}
 export function ConfirmHost(){

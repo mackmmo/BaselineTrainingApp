@@ -1,17 +1,17 @@
 import React,{useState} from 'react';
 import {ChevronRight} from 'lucide-react';
 import {cn} from '@/lib/utils';
-import {Button} from './ui/button';
-import {Input} from './ui/input';
-import {Textarea} from './ui/textarea';
-import {NativeSelect} from './ui/native-select';
-import {Label} from './ui/label';
-import {Checkbox} from './ui/checkbox';
-import {Card} from './ui/card';
-import {Collapsible,CollapsibleContent,CollapsibleTrigger} from './ui/collapsible';
-import {Alert,AlertDescription} from './ui/alert';
-import {Progress} from './ui/progress';
-export {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from './ui/table';
+import {Button} from './ui/button.jsx';
+import {Input} from './ui/input.jsx';
+import {Textarea} from './ui/textarea.jsx';
+import {NativeSelect} from './ui/native-select.jsx';
+import {Label} from './ui/label.jsx';
+import {Checkbox} from './ui/checkbox.jsx';
+import {Card} from './ui/card.jsx';
+import {Collapsible,CollapsibleContent,CollapsibleTrigger} from './ui/collapsible.jsx';
+import {Alert,AlertDescription} from './ui/alert.jsx';
+import {Progress} from './ui/progress.jsx';
+export {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from './ui/table.jsx';
 
 // Retain native form submission/event contracts while using shadcn primitives.
 export function AppButton({className='',variant,size,...props}){

@@ -76,10 +76,13 @@ Open `http://127.0.0.1:5173`. Vite proxies `/api` to Django so local cookies and
 
 ## Verification
 
+See [frontend organization](frontend/README.md) for the feature folders and dedicated JavaScript test directory.
+
 ```powershell
 $env:DEBUG = 'true'
 .\.venv\Scripts\python.exe backend/manage.py test training --verbosity 2
 cd frontend
+npm test
 npm run build
 ```
 

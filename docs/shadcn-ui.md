@@ -1,6 +1,6 @@
 # Compact shadcn UI
 
-The frontend uses Tailwind CSS v4 and local shadcn/ui components generated with the official CLI (new-york style, neutral base). Setup references: https://ui.shadcn.com/docs/installation/vite and https://ui.shadcn.com/docs/installation/manual . `components.json` declares the registry configuration; `src/theme.css` holds the compact Baseline colors, typography, and spacing.
+The frontend uses Tailwind CSS v4 and local shadcn/ui components generated with the official CLI (new-york style, neutral base). Setup references: https://ui.shadcn.com/docs/installation/vite and https://ui.shadcn.com/docs/installation/manual . `components.json` declares the registry configuration; `src/styles/theme.css` holds the compact Baseline colors, typography, and spacing.
 
 ## Component coverage
 
