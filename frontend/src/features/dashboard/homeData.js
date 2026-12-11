@@ -1,3 +1,4 @@
+import {activityTypes} from '../workouts/activityTypes.js';
 export function nextUnstarted(sessions){return sessions.filter(s=>s.status==='planned').sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id)[0]||null;}
 export function goalDays(today,date){return Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000);}
 export function forcePRs(rows){
@@ -29,4 +30,12 @@ export function sessionWorkoutNames(session) {
   if (session.kind === 'climbing' || !Array.isArray(session.workouts)) return [session.name];
   const names = session.workouts.filter(workout => !workout.dropped).map(workout => workout.name);
   return names.length ? names : ['No workouts'];
+}
+
+export function sessionActivities(session) {
+ if (session.kind === 'climbing') return [session.climbing_type === 'bouldering' ? 'bouldering' : 'route_climbing'];
+ const exercises = Array.isArray(session.workouts)
+  ? session.workouts.filter(workout => !workout.dropped).flatMap(workout => workout.exercises || [])
+  : session.exercises || [];
+ return [...new Set(exercises.map(exercise => Object.hasOwn(activityTypes, exercise.activity) ? exercise.activity : 'unclassified'))];
 }

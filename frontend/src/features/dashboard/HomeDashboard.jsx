@@ -1,3 +1,4 @@
+import {activityTypes, activityShortLabels} from '../workouts/activityTypes.js';
 import {climbingLabel} from '../sessions/ClimbingSession.jsx';
 import {Button} from '../../components/ui/button.jsx';
 import {Separator} from '../../components/ui/separator.jsx';
@@ -9,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { SessionInspect, SessionDetails } from '../sessions/SessionInspect.jsx';
 import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData.js';
 import { api } from '../../lib/api.js';
-import { nextUnstarted, goalDays, forcePRs, upcomingWeek, weekDates, sessionWorkoutNames } from './homeData.js';
+import { nextUnstarted, goalDays, forcePRs, upcomingWeek, weekDates, sessionWorkoutNames, sessionActivities } from './homeData.js';
 export function HomeDashboard({
   sessions,
   assessments,
@@ -58,7 +59,7 @@ export function HomeDashboard({
   const upcoming = upcomingWeek(sessions,today);
   const upcomingDays=weekDates(today).map(key=>{
     const date=new Date(key+'T12:00:00Z');
-    return {key,weekday:date.toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'}),label:date.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'}),sessions:upcoming.filter(s=>s.date===key),workoutNames:upcoming.filter(s=>s.date===key).flatMap(sessionWorkoutNames)};
+    return {key,weekday:date.toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'}),label:date.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'}),sessions:upcoming.filter(s=>s.date===key),workoutNames:upcoming.filter(s=>s.date===key).flatMap(sessionWorkoutNames),activities:[...new Set(upcoming.filter(s=>s.date===key).flatMap(sessionActivities))]};
   });
   const daySessions=sessions.filter(s=>s.date===selectedWeekDay).sort((a,b)=>(a.position||0)-(b.position||0)||a.id-b.id);
   const days = goal ? goalDays(today, goal.date) : null;
@@ -74,10 +75,14 @@ export function HomeDashboard({
  <Separator className="my-4" decorative={false}/>
  <section aria-label="Week schedule"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="eyebrow m-0">Week Schedule</p><span className="text-xs text-muted-foreground">{upcomingDays[0].label} – {upcomingDays[6].label}</span></div>
  <div><div className="week-snapshot-grid">
- {upcomingDays.map(day=><Button key={day.key} type="button" variant="ghost" disabled={busy} className="week-snapshot-day h-auto flex-col items-stretch justify-start gap-0.5 whitespace-normal px-1 py-2 text-left max-[700px]:h-24 max-[700px]:min-h-0 max-[700px]:gap-px max-[700px]:px-0.5 max-[700px]:py-1" data-today={day.key===today} aria-label={`View ${day.weekday}, ${day.label}`} onClick={()=>{setSelectedWeekDay(day.key);}}>
+ {upcomingDays.map(day=><Button key={day.key} type="button" variant="ghost" disabled={busy} className="week-snapshot-day h-auto flex-col items-stretch justify-start gap-0.5 whitespace-normal px-1 py-2 text-left max-[700px]:min-h-24 max-[700px]:gap-px max-[700px]:px-0.5 max-[700px]:py-1" data-today={day.key===today} aria-label={`View ${day.weekday}, ${day.label}`} onClick={()=>{setSelectedWeekDay(day.key);}}>
   <span className="week-snapshot-weekday font-semibold">{day.weekday.slice(0,3)}</span><span className="week-snapshot-date text-xs font-normal text-muted-foreground">{Number(day.key.slice(-2))}</span>
-  {day.workoutNames.length?day.workoutNames.slice(0,2).map((name,index)=><span key={index} className="week-snapshot-session" title={day.workoutNames.join(', ')}><span className="week-snapshot-name text-xs font-medium">{name}</span></span>):<span className="text-xs font-normal text-muted-foreground" aria-label="No sessions">—</span>}
- {day.workoutNames.length>2&&<span className="text-xs text-muted-foreground">+{day.workoutNames.length-2}</span>}
+  {day.workoutNames.length?day.workoutNames.slice(0,2).map((name,index)=><span key={index} className="week-snapshot-session max-[700px]:hidden" title={day.workoutNames.join(', ')}><span className="week-snapshot-name text-xs font-medium">{name}</span></span>):<span className="text-xs font-normal text-muted-foreground" aria-label="No sessions">—</span>}
+ {day.workoutNames.length>2&&<span className="text-xs text-muted-foreground max-[700px]:hidden">+{day.workoutNames.length-2}</span>}
+ <span className="hidden max-[700px]:flex flex-wrap justify-center gap-x-1 gap-y-0.5 border-t pt-1 text-[10px] leading-tight">
+ {day.activities.map(activity=><span key={activity} title={activityTypes[activity]} aria-label={activityTypes[activity]} className="rounded bg-muted px-0.5 font-medium">{activityShortLabels[activity]}</span>)}
+ {day.sessions.length>0&&!day.activities.length&&<span className="text-muted-foreground">Empty</span>}
+ </span>
  </Button>)}
  </div></div>
 </section></AppCard>,

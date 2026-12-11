@@ -10,3 +10,9 @@ export function presetActivity(p){
  if(p.group==='General strength')return 'strength';
  return 'unclassified';
 }
+
+export const activityShortLabels = {
+ bouldering:'Bldr', hangboarding:'HB', strength:'Str', recovery:'Rec',
+ physical_therapy:'PT', route_climbing:'Rope', campus_board:'Campus',
+ warm_up:'Warm-up', unclassified:'Other'
+};

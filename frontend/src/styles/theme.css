@@ -224,6 +224,6 @@
  @media(max-width:700px){
   .week-snapshot-day{overflow:hidden}
   .week-snapshot-session{flex-shrink:0;padding:.1rem 0;width:100%}
-  .week-snapshot-name{-webkit-line-clamp:1;font-size:.65rem;line-height:1.2}
+  .week-snapshot-name{-webkit-line-clamp:2;font-size:.65rem;line-height:1.2}
  }
 }
