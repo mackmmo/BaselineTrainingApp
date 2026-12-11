@@ -4,15 +4,15 @@ import {AppButton,AppLabel,AppSelect,AppAlert} from '../../components/app-ui.jsx
 import {ClimbingPlanForm} from '../sessions/ClimbingSession.jsx';
 import {api} from '../../lib/api.js';
 
-export function DayPlanner({date,cycleId,workouts,onSaved,onAssessment,onNewWorkout}) {
- const [type,setType]=useState('workout'),[workout,setWorkout]=useState('');
+export function DayPlanner({date,cycleId,workouts,onSaved,onAssessment,onNewWorkout,initialType='workout'}) {
+ const [type,setType]=useState(initialType),[workout,setWorkout]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  async function saved(session) {
   await onSaved(session);
   setNotice(`${session.name} scheduled.`);
  }
- return <section className="my-3 rounded-lg border p-3" aria-label="Add to day">
-  <h3 className="mb-2 text-sm font-semibold">Add to day</h3>
+ return <section className="my-3 rounded-lg border p-3" aria-label="Plan a session">
+  <h3 className="mb-2 text-sm font-semibold">Plan a session</h3>
   <Tabs value={type} onValueChange={value=>{setType(value);setNotice('');setError('');}}>
    <TabsList className="w-full"><TabsTrigger value="workout">Workout</TabsTrigger><TabsTrigger value="climbing">Climbing</TabsTrigger><TabsTrigger value="assessment">Assessment</TabsTrigger></TabsList>
    <TabsContent value="workout"><form className="space-y-3" onSubmit={async e=>{

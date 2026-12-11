@@ -1,3 +1,5 @@
+import {ClimbingRecords} from './ClimbingRecords.jsx';
+import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
 import {WeekSchedule} from './WeekSchedule.jsx';
 import {formatDuration} from '../../lib/duration.js';
 import {climbingLabel} from '../sessions/ClimbingSession.jsx';
@@ -10,7 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { SessionInspect } from '../sessions/SessionInspect.jsx';
 import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData.js';
 import { api } from '../../lib/api.js';
-import { nextUnstarted, goalDays, forcePRs, sessionActivityTitle } from './homeData.js';
+import { nextSession, goalDays, forcePRs, sessionActivityTitle } from './homeData.js';
 export function HomeDashboard({
   sessions,
   assessments,
@@ -37,7 +39,7 @@ export function HomeDashboard({
   const historyRange=dashboardRange(settings.widgetPeriods?.history||settings,today);
   const [inspectId, setInspectId] = useState(null);
   const inspected = sessions.find(s => s.id === inspectId);
-  const next = nextUnstarted(sessions),
+  const next = nextSession(sessions),
     completed = sessions.filter(s => s.status === 'completed');
   const [goal, setGoal] = useState(null),
     [draft, setDraft] = useState({
@@ -64,7 +66,7 @@ export function HomeDashboard({
   const cards = {
     next: <AppCard className="panel home-next" as="section">
  <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))setInspectId(next.id);}}>
- <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} exercises`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
+ <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} exercises`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
  <WeekSchedule sessions={sessions} today={today} busy={busy} onInspect={setInspectId} onPlan={onCalendar}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
@@ -98,10 +100,10 @@ export function HomeDashboard({
           setEditing(false);
           setDraft(goal);
         }}>Cancel</AppButton>}</form>}</AppCard>,
-    prs: <AppCard className="panel" as="section"><h2>Force PRs</h2><p className="muted">All-time · matching grip and edge</p>{pr ? <><AppLabel>Setup<AppSelect value={pr.id} onChange={e => setPrId(e.target.value)}>{prs.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}</AppSelect></AppLabel><Table className="pr-table"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Left</TableHead><TableHead>Right</TableHead>{Object.keys(pr.records).some(k => k.endsWith(':both')) && <TableHead>Both hands</TableHead>}</TableRow></TableHeader><TableBody>{[['peak_force', 'Peak force'], ['ten_second', '10s average']].map(([type, label]) => <TableRow key={type}><TableHead>{label}</TableHead>{['left', 'right', ...(Object.keys(pr.records).some(k => k.endsWith(':both')) ? ['both'] : [])].map(hand => {
+    prs: <AppCard className="panel" as="section"><h2>Personal Records</h2><Tabs defaultValue="force"><TabsList className="w-full mb-2"><TabsTrigger value="force">Finger strength</TabsTrigger><TabsTrigger value="climbing">Climbing</TabsTrigger></TabsList><TabsContent value="force"><p className="muted">All-time · matching grip and edge</p>{pr ? <><AppLabel>Setup<AppSelect value={pr.id} onChange={e => setPrId(e.target.value)}>{prs.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}</AppSelect></AppLabel><Table className="pr-table"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Left</TableHead><TableHead>Right</TableHead>{Object.keys(pr.records).some(k => k.endsWith(':both')) && <TableHead>Both hands</TableHead>}</TableRow></TableHeader><TableBody>{[['peak_force', 'Peak force'], ['ten_second', '10s average']].map(([type, label]) => <TableRow key={type}><TableHead>{label}</TableHead>{['left', 'right', ...(Object.keys(pr.records).some(k => k.endsWith(':both')) ? ['both'] : [])].map(hand => {
                 const r = pr.records[type + ':' + hand];
                 return <TableCell key={hand}>{r ? <><strong>{r.value} {pr.unit}</strong><small>{r.date}</small></> : '—'}</TableCell>;
-              })}</TableRow>)}</TableBody></Table></> : <p>No completed peak-force or 10-second-average assessments yet.</p>}</AppCard>,
+              })}</TableRow>)}</TableBody></Table></> : <p>No completed peak-force or 10-second-average assessments yet.</p>}</TabsContent><TabsContent value="climbing"><ClimbingRecords sessions={sessions} onInspect={setInspectId}/></TabsContent></Tabs></AppCard>,
     history: <AppCard className="panel" as="section"><h2>Session history</h2><p className="muted">{historyRange.label}</p>{!history.length ? <p>No completed sessions in this period.</p> : <><div className="compact-history">{history.slice(0, historyLimit).map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date} · {formatDuration(s.actual_minutes)} · RPE {s.effort ?? '—'}</small></div><AppButton type="button" className="trash-button" disabled={busy} aria-label={`Delete ${s.name} on ${s.date}`} title="Delete workout session" onClick={() => onDelete(s)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg></AppButton></article>)}</div>{historyLimit < history.length && <AppButton onClick={() => setHistoryLimit(n => n + 8)}>Show more</AppButton>}</>}</AppCard>
   };
   return <div className="home-dashboard dashboard-theme">{inspected && <SessionInspect session={inspected} onEditSession={onEditSession} onDeleteSession={onDelete} onClose={() => setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />}{error && <AppAlert>{error}</AppAlert>}<section className="home-session-header" aria-label="Upcoming training">{cards.next}</section><DashboardGrid assessments={assessments} settings={settings} onChange={setSettings} cards={cards} sessions={sessions} range={range} today={today} scope={scope} loading={preferencesLoading}/>{!settings.visible.length && <p className="muted">Use Add widget to build your dashboard.</p>}</div>;

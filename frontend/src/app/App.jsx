@@ -1,3 +1,5 @@
+import {SchedulerActions} from '../features/calendar/SchedulerActions.jsx';
+import {sessionActivityTitle} from '../features/dashboard/homeData.js';
 import {Profile} from '../features/profile/Profile.jsx';
 import {HomeCheckIn} from '../features/health/HomeCheckIn.jsx';
 import {DayPlanner} from '../features/calendar/DayPlanner.jsx';
@@ -51,6 +53,7 @@ export default function App() {
   const [assessments, setAssessments] = useState([]),
     [assessmentDraft, setAssessmentDraft] = useState(null);
   const [mobileDetail, setMobileDetail] = useState(false);
+  const [planType,setPlanType]=useState('workout');
   const [calendarTab, setCalendarTab] = useState('day'),
     [cycleRange, setCycleRange] = useState(null),
     [rangeAnchor, setRangeAnchor] = useState(null);
@@ -120,13 +123,14 @@ export default function App() {
         ...emptyTimer(),
         ...s.timer
       } : readTimer(user, s.id, s.timer);
-      if (s.status === 'planned') timer = startTimer(timer);
+      if (s.status === 'planned') timer = startTimer(emptyTimer());
       if(s.status !== 'completed') timer=allocateTime(timer,currentExerciseId(s));
       const next = s.status !== 'completed' ? await api(`sessions/${s.id}/`, 'PATCH', {
         status: 'in_progress',
         timer
       }) : s;
       if (s.status !== 'completed') cacheTimer(user, s.id, timer);
+      setSessions(items=>items.map(item=>item.id===next.id?next:item));
       setActive({
         ...next,
         timer,
@@ -139,6 +143,16 @@ export default function App() {
         effort: next.effort || 5
       });
       setPage('session');
+    });
+  }
+  async function abortSession(session) {
+    if(busy||!(await confirmAction('Abort this session? It will return to planned on the same day. Its recorded time and exercise results will be cleared.')))return;
+    await run(async()=>{
+      const saved=await api(`sessions/${session.id}/abort/`,'POST',{});
+      cacheTimer(user,session.id,{...emptyTimer(),...saved.timer});
+      setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
+      setActive(null);setClimbingComplete(false);setPage('overview');
+      await refresh();
     });
   }
   async function deleteSession(session) {
@@ -163,7 +177,7 @@ export default function App() {
   function nav(p) {
     setPage(p);
     setError('');
-    if (p === 'calendar') setMobileDetail(false);
+    if (p === 'calendar') {setMobileDetail(false);setCalendarTab('day');if(!selected)setSelected(dateKey(new Date()));}
   }
   function updateResult(i, field, value) {
     setActive(a => ({
@@ -279,8 +293,8 @@ export default function App() {
         setActive(null);
         setCycleId('');
         setPage('overview');
-      })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1>{page === 'calendar' ? 'Calendar' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active?.name || 'Workout'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page === 'calendar' && (cycles.length ? <AppLabel className="cycle-picker">Training cycle<AppSelect value={cycleId} onChange={e => setCycleId(e.target.value)}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel> : <AppButton variant="outline" onClick={()=>{nav('calendar');setCalendarTab('cycles');setMobileDetail(true);}}>Plan a training cycle</AppButton>)}</div>
-  {page === 'calendar' && <><div className={'calendar-layout ' + (selected ? 'has-selection' : '')}><TrainingCalendar month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} setCalendarTab={setCalendarTab} setMobileDetail={setMobileDetail} cycleRange={cycleRange} rangeAnchor={rangeAnchor} /><aside className="detail"><AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => setMobileDetail(false)}>← Back to calendar</AppButton><Tabs value={calendarTab} onValueChange={setCalendarTab} className="calendar-panel-tabs"><TabsList className="w-full"><TabsTrigger value="day">Day details</TabsTrigger><TabsTrigger value="cycles">Cycle planner</TabsTrigger></TabsList></Tabs><div className="calendar-panel-body"><div hidden={calendarTab !== 'cycles'}><AppButton className="mobile-range-picker" type="button" onClick={() => setMobileDetail(false)}>Choose dates on calendar</AppButton><BlockManager cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
+      })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1 className={page==='session'?'session-main-title':undefined}>{page === 'calendar' ? 'Scheduler' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active ? sessionActivityTitle(active) : 'Session'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page === 'calendar' && (cycles.length ? <AppLabel className="cycle-picker">Training cycle<AppSelect value={cycleId} onChange={e => setCycleId(e.target.value)}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel> : null)}</div>
+  {page === 'calendar' && <><SchedulerActions onSession={type=>{const date=selected||dateKey(new Date());setSelected(date);setMonth(new Date(date+'T12:00:00'));setPlanType(type);setCalendarTab('day');setRangeAnchor(null);setMobileDetail(true);}} onCycle={()=>{setCalendarTab('cycles');setCycleRange(null);setRangeAnchor(null);setMobileDetail(false);}} onManageCycles={()=>{setCalendarTab('cycles');setMobileDetail(true);}} cycleMode={calendarTab==='cycles'&&!mobileDetail} picking={!!rangeAnchor}/><div className={'calendar-layout ' + (selected ? 'has-selection' : '')}><TrainingCalendar month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} setCalendarTab={setCalendarTab} setMobileDetail={setMobileDetail} cycleRange={cycleRange} rangeAnchor={rangeAnchor} /><aside className="detail"><AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => setMobileDetail(false)}>← Back to scheduler</AppButton><Tabs value={calendarTab} onValueChange={setCalendarTab} className="calendar-panel-tabs"><TabsList className="w-full"><TabsTrigger value="day">Sessions</TabsTrigger><TabsTrigger value="cycles">Cycle planner</TabsTrigger></TabsList></Tabs><div className="calendar-panel-body"><div hidden={calendarTab !== 'cycles'}><AppButton className="mobile-range-picker" type="button" onClick={() => setMobileDetail(false)}>Choose dates on calendar</AppButton><BlockManager cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
                   setCycleRange(r);
                   setRangeAnchor(null);
                   if (r) {
@@ -289,7 +303,7 @@ export default function App() {
                   }
                 }} /></div><div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2><div className="selected-blocks">{blocksOnDate(cycle ? [cycle] : cycles, selected).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
-                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div><p className="muted">{shown.filter(s => s.date === selected).length} sessions · {shownAssessments.filter(a => a.date === selected).length} assessments</p><DayPlanner key={`${selected}:${cycleId}`} date={selected} cycleId={cycleId} workouts={workouts} onSaved={refresh} onAssessment={openAssessment} onNewWorkout={()=>nav('planner')} /><DayActivities workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div><p className="muted">{shown.filter(s => s.date === selected).length} sessions · {shownAssessments.filter(a => a.date === selected).length} assessments</p><DayPlanner initialType={planType} key={`${selected}:${cycleId}:${planType}`} date={selected} cycleId={cycleId} workouts={workouts} onSaved={refresh} onAssessment={openAssessment} onNewWorkout={()=>nav('planner')} /><DayActivities workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
                     if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();
@@ -300,12 +314,13 @@ export default function App() {
                       items
                     });
                     await refresh();
-                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></> : <div className="empty"><p>Select a day.</p></div>}</div></div></aside></div></>}
+                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></> : <div className="empty"><p>Select a day to plan a workout, climbing session, or assessment.</p></div>}</div></div></aside></div></>}
   <div hidden={page !== 'planner'}><WorkoutBuilder key={user} workouts={workouts} refresh={refresh} /></div>
-  {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={() => nav('calendar')}>Back to calendar</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length} / {active.exercises.length} EXERCISES COMPLETE</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy || active.status === 'completed'} onChange={timer => setActive(a => ({
+  {page==='session'&&active?.status==='in_progress'&&<div className="flex justify-end mb-2"><AppButton variant="ghost" size="sm" disabled={busy} onClick={()=>abortSession(active)}>Abort session</AppButton></div>}
+  {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={() => nav('calendar')}>Back to scheduler</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length}/{active.exercises.length} complete</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy || active.status === 'completed'} onChange={timer => setActive(a => ({
           ...a,
           timer
-        }))} /><p className="save-note">Exercise timing advances automatically · progress saved after each exercise.</p><ExerciseFlow onDrop={id => editSessionWorkouts(active, {
+        }))} /><ExerciseFlow onDrop={id => editSessionWorkouts(active, {
           operation: 'drop',
           id
         })} onDelete={i => deleteExercise(active, i)} session={active} busy={busy} onResult={updateResult} onComplete={i => saveSession(false, active.results.map((r, j) => i === j ? {
@@ -321,7 +336,7 @@ export default function App() {
               ...active,
               notes: e.target.value
             })} /></AppLabel>{active.status !== 'completed' ? <div className="actions"><AppButton disabled={busy} onClick={() => saveSession()}>Save</AppButton><AppButton className="primary" disabled={busy || !active.results.every(r => r.done)} onClick={() => saveSession(true)}>Finish session</AppButton></div> : <p className="complete">Completed.</p>}<AppButton className="text-button danger" disabled={busy} onClick={() => deleteSession(active)}>Delete session</AppButton></AppCard>}{active.status !== 'completed' && !active.results.every(r => r.done) && <AppButton disabled={busy} onClick={() => saveSession()}>Save progress</AppButton>}</section>}
-  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={()=>nav('calendar')}>Back to calendar</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy||active.status==='completed'} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><ClimbingDetails session={active} showType={false}/><AppLabel>Effort (1–10)<AppInput type="number" min="1" max="10" value={active.effort} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,effort:e.target.value}))}/></AppLabel><AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton disabled={busy||Number(active.effort)<1||Number(active.effort)>10} onClick={()=>{const timer=stopTimer(active.timer);cacheTimer(user,active.id,timer);setActive(a=>({...a,timer}));setError('');setClimbingComplete(true);}}>Complete session</AppButton></div>}</AppCard></section>}
+  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={()=>nav('calendar')}>Back to scheduler</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy||active.status==='completed'} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><ClimbingDetails session={active} showType={false}/><AppLabel>Effort (1–10)<AppInput type="number" min="1" max="10" value={active.effort} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,effort:e.target.value}))}/></AppLabel><AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton disabled={busy||Number(active.effort)<1||Number(active.effort)>10} onClick={()=>{const timer=stopTimer(active.timer);cacheTimer(user,active.id,timer);setActive(a=>({...a,timer}));setError('');setClimbingComplete(true);}}>Complete session</AppButton></div>}</AppCard></section>}
   {climbingComplete&&active?.kind==='climbing'&&<ClimbingCompletion session={active} busy={busy} error={error} onClose={()=>setClimbingComplete(false)} onComplete={rows=>saveSession(true,[],rows)}/>}
 
   {page==='health'&&<HealthCheck/>}

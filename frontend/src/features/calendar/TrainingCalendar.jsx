@@ -54,11 +54,8 @@ export function TrainingCalendar({
         const d = new Date();
         setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
         onPick(keyOf(d));
-      }}>Today</Button><Button variant="ghost" size="sm" onClick={() => {
-        setCalendarTab(calendarTab === 'cycles' ? 'day' : 'cycles');
-        if (window.matchMedia('(max-width:700px)').matches) setMobileDetail(calendarTab !== 'cycles');
-      }}>{calendarTab === 'cycles' ? 'Day details' : 'Cycle planner'}</Button></div>
- {calendarTab === 'cycles' && <p className="text-xs text-muted-foreground mb-2">{rangeAnchor ? 'Choose end date' : 'Choose start date'}</p>}
+      }}>Today</Button></div>
+ {calendarTab === 'day' && <p className="text-xs text-muted-foreground mb-2">Select a date to plan or view sessions.</p>}
  <CalendarData.Provider value={value}><Calendar mode={range ? 'range' : 'single'} selected={range || (selected ? new Date(selected + 'T12:00:00') : undefined)} month={month} onMonthChange={setMonth} onDayClick={date => onPick(keyOf(date))} weekStartsOn={1} components={{
         DayButton: TrainingDay
       }} classNames={{

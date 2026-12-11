@@ -86,6 +86,27 @@ class SessionViewSet(OwnedViewSet):
             block = snapshot(session, workout)
             project(session, [block])
 
+    @action(detail=True, methods=['post'], url_path='abort')
+    def abort(self, request, pk=None):
+        from django.db import transaction
+        from django.utils import timezone
+        with transaction.atomic():
+            session=get_object_or_404(Session.objects.select_for_update(),pk=pk,user=request.user)
+            if session.status=='completed':
+                raise ApiValidationError('Completed sessions cannot be aborted.')
+            if session.status=='in_progress':
+                session.status='planned'
+                session.timer={'elapsed_ms':0,'started_at':None,'stopped_at':None,'running_since':None,'updated_at':int(timezone.now().timestamp()*1000)}
+                session.actual_minutes=None
+                session.effort=None
+                session.climbs=[]
+                session.results=[{'done':False,'actual':''} for _ in session.exercises]
+                for block in session.workout_blocks.all():
+                    block.results=[{'done':False,'actual':''} for _ in block.exercises]
+                    block.save(update_fields=['results'])
+                session.save(update_fields=['status','timer','actual_minutes','effort','climbs','results'])
+            return Response(self.get_serializer(session).data)
+
     @action(detail=True, methods=['get','post'], url_path='check-in')
     def check_in(self, request, pk=None):
         from .checkins import CheckInInput, due_checkin

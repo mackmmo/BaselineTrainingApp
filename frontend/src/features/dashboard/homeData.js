@@ -49,3 +49,8 @@ export function sessionActivityTitle(session) {
  const activities=sessionActivities(session);
  return activities.length?activities.map(activity=>activityTypes[activity]).join(' · '):'No activities';
 }
+
+export function nextSession(sessions){
+ const active=sessions.filter(s=>s.status==='in_progress').sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id);
+ return active[0]||nextUnstarted(sessions);
+}

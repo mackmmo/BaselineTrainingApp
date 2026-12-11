@@ -239,3 +239,8 @@
  .week-strip-activity-group{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:3px;min-width:0}
  .week-strip-activity-group .activity-icon{display:block;width:24px;height:24px;flex-shrink:0}
 }
+
+@layer utilities {
+ .session-main-title{font-size:clamp(1.65rem,3vw,2.25rem);font-weight:700;line-height:1.15;text-wrap:balance}
+ .session .exercise-flow .exercise h3{margin:0;font-size:1.125rem;line-height:1.35}
+}
