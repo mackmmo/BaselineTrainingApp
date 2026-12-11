@@ -58,7 +58,21 @@ class WorkoutTimerSerializer(serializers.Serializer):
             raise serializers.ValidationError('Timer cannot be paused and running.')
         return attrs
 
+class ClimbSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, allow_blank=True, required=False, default='')
+    grade = serializers.CharField(max_length=30)
+    grade_system = serializers.ChoiceField(choices=['v','font','yds','french','uiaa','british','australian','other'])
+    attempts = serializers.IntegerField(min_value=1, max_value=999, default=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=999, default=1)
+    outcome = serializers.ChoiceField(choices=['attempted','sent','flash','onsight'], default='sent')
+
 class SessionSerializer(serializers.ModelSerializer):
+    climbs = ClimbSerializer(many=True, required=False, max_length=200)
+    check_in = serializers.SerializerMethodField()
+    def get_check_in(self, instance):
+        row=instance.checkins.filter(skipped=False).order_by('-created_at').first()
+        return {'date':row.recorded_date,'recovery':row.recovery,'new_injury':row.new_injury,'injury_notes':row.injury_notes,'sore_areas':row.sore_areas} if row else None
+
     name = serializers.CharField(max_length=120, required=False)
     delete_exercise = serializers.IntegerField(min_value=0, write_only=True, required=False)
     def validate_delete_exercise(self, value):
@@ -84,6 +98,7 @@ class SessionSerializer(serializers.ModelSerializer):
         return data
 
     def update(self, instance, validated_data):
+        if instance.kind == 'climbing': return super().update(instance, validated_data)
         from django.db import transaction
         from .session_structure import blocks_for, project
         with transaction.atomic():
@@ -135,6 +150,22 @@ class SessionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Invalid cycle.')
         return value
     def validate(self, attrs):
+        kind = attrs.get('kind', getattr(self.instance,'kind','training'))
+        if self.instance and kind != self.instance.kind:
+            raise serializers.ValidationError('Session type cannot be changed.')
+        location = attrs.get('climbing_location', getattr(self.instance,'climbing_location',''))
+        climbing_type = attrs.get('climbing_type', getattr(self.instance,'climbing_type',''))
+        climbs = attrs.get('climbs', getattr(self.instance,'climbs',[]))
+        if kind == 'climbing':
+            if climbing_type not in {'indoor':['bouldering','rope'],'outdoor':['bouldering','sport','trad']}.get(location,[]):
+                raise serializers.ValidationError('Choose a valid climbing location and type.')
+            if any(key in attrs for key in ['delete_exercise','exercise_order']) or attrs.get('results'):
+                raise serializers.ValidationError('Climbing sessions do not contain workout exercises.')
+            systems = ['v','font','other'] if climbing_type=='bouldering' else ['yds','french','uiaa','british','australian','other']
+            if any(row['grade_system'] not in systems for row in climbs):
+                raise serializers.ValidationError('Grading system does not match the climbing type.')
+        elif location or climbing_type or climbs:
+            raise serializers.ValidationError('Climbing details require a climbing session.')
         if self.instance:
             results = attrs.get('results', self.instance.results)
             if results and len(results) != len(self.instance.exercises):
@@ -212,22 +243,31 @@ class WidgetPeriodSerializer(serializers.Serializer):
 
 class DashboardSettingsSerializer(serializers.Serializer):
     widgetPeriods = serializers.DictField(child=WidgetPeriodSerializer(), required=False)
-    layout = serializers.ListField(child=serializers.CharField(max_length=120), max_length=19, required=False)
-    widths = serializers.DictField(child=serializers.ChoiceField(choices=['half','full']), required=False)
+    layout = serializers.ListField(child=serializers.CharField(max_length=120), max_length=21, required=False)
+    widths = serializers.DictField(child=serializers.ChoiceField(choices=['third','half','full']), required=False)
 
     charts = AnalyticsChartSerializer(many=True, required=False, max_length=12)
     period = serializers.ChoiceField(choices=['week','month','28days','all','custom'])
     start = serializers.DateField(allow_null=True)
     end = serializers.DateField(allow_null=True)
-    order = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','goal','prs','history']))
-    visible = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','goal','prs','history']))
+    order = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','sessions','time','rpe','goal','prs','history']))
+    visible = serializers.ListField(child=serializers.ChoiceField(choices=['next','upcoming','progress','summary','sessions','time','rpe','goal','prs','history']))
 
     def validate(self, attrs):
         keys = {'next','upcoming','progress','summary','goal','prs','history'}
-        if len(attrs['order']) != len(keys) or set(attrs['order']) != keys:
+        current=(keys-{'summary'})|{'sessions','time','rpe'}
+        if len(attrs['order']) != len(set(attrs['order'])) or set(attrs['order']) not in [keys,current]:
             raise serializers.ValidationError('Include each section exactly once in the order.')
         if len(attrs['visible']) != len(set(attrs['visible'])):
             raise serializers.ValidationError('Duplicate visible section.')
         if attrs['period'] == 'custom' and (not attrs['start'] or not attrs['end'] or attrs['start'] > attrs['end']):
             raise serializers.ValidationError('Choose a start date on or before the end date.')
         return attrs
+
+class TrainingCheckInSerializer(serializers.ModelSerializer):
+    cycle_name = serializers.CharField(source='cycle.name', read_only=True, default='No training cycle')
+    session_name = serializers.CharField(source='session.name', read_only=True, default='Manual check-in')
+    class Meta:
+        from .models import TrainingCheckIn
+        model = TrainingCheckIn
+        exclude = ['user']

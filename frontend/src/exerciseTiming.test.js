@@ -20,3 +20,11 @@ import {presets} from './presets.js';
 test('library activities distinguish PT, strength, hangs, and climbing',()=>{
  for(const [id,activity] of [['perfect-repeat','bouldering'],['hang-20','hangboarding'],['pushup-standard','strength'],['lockoff-90','physical_therapy']])assert.equal(presets.find(p=>p.id===id).exercises[0].activity,activity);
 });
+
+import {activityTypes} from './activityTypes.js';
+test('every library exercise has a concrete analytics activity',()=>{
+ for(const preset of presets) for(const exercise of preset.exercises){
+  assert.ok(Object.hasOwn(activityTypes,exercise.activity),`${preset.id}: ${exercise.name} needs a valid activity`);
+  assert.notEqual(exercise.activity,'unclassified',`${preset.id}: ${exercise.name} needs classification`);
+ }
+});

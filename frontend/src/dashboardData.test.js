@@ -11,3 +11,16 @@ test('dashboard periods span month/year boundaries and include both boundary dat
  assert.deepEqual(periodSessions(rows,range).map(s=>s.id),[1,2]);
  assert.deepEqual(periodSessions(rows,dashboardRange({period:'all'},'2026-12-09')).map(s=>s.id),[1,2]);
 });
+
+import {normalizeDashboard} from './dashboardData.js';
+test('legacy summary becomes three independent indicators without losing chart layout or periods',()=>{
+ const old={order:['next','upcoming','progress','summary','goal','prs','history'],visible:['summary','history'],layout:['chart:a','summary','history'],charts:[{id:'a'}],widths:{summary:'full'},widgetPeriods:{summary:{period:'month',start:null,end:null}}};
+ const migrated=normalizeDashboard(old);
+ assert.deepEqual(migrated.visible,['sessions','time','rpe','history']);
+ assert.deepEqual(migrated.layout,['chart:a','sessions','time','rpe','history']);
+ assert.equal(migrated.widths.sessions,'third');
+ assert.equal(migrated.widgetPeriods.rpe.period,'month');
+ assert.deepEqual(old.visible,['summary','history']);
+ assert.deepEqual(normalizeDashboard(migrated),migrated);
+ assert.deepEqual(normalizeDashboard({...old,visible:['history']}).visible,['history']);
+});

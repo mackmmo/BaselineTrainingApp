@@ -41,6 +41,16 @@ def aggregate(user, query):
         if metric == 'rpe':
             if session.effort is not None: add(date_key, session.effort)
             continue
+        if session.kind == 'climbing':
+            # One session duration, never a synthetic exercise/workout allocation.
+            if metric == 'time':
+                timer=session.timer or {}
+                duration=timer.get('elapsed_ms',0) if timer.get('started_at') is not None else (session.actual_minutes or 0)*60000
+                label={'activity':'Bouldering' if session.climbing_type=='bouldering' else 'Route climbing','category':'Climbing','exercise':f'{session.climbing_location.title()} {session.climbing_type}','workout':'Climbing (no workout)'}.get(group,date_key)
+                if duration: add(label,duration/60000)
+                allocated_ms+=duration
+            # Exercise/workout counts retain their existing meaning.
+            continue
         if metric == 'count':
             for workout in session.workout_blocks.all():
                 if workout.dropped: continue

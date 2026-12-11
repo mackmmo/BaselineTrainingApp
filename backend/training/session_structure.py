@@ -12,6 +12,7 @@ def snapshot(session, workout, position=0):
 
 
 def blocks_for(session):
+    if session.kind == 'climbing': return []
     blocks = list(session.workout_blocks.all())
     # Supports old imports/direct model creation; migration handles existing records.
     if not blocks:

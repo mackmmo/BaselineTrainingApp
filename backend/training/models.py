@@ -16,6 +16,11 @@ class Workout(models.Model):
     exercises = models.JSONField(default=list)
 
 class Session(models.Model):
+    kind = models.CharField(max_length=10, default='training', choices=[('training','Training'),('climbing','Climbing')])
+    climbing_location = models.CharField(max_length=7, blank=True, choices=[('indoor','Indoor'),('outdoor','Outdoor')])
+    climbing_type = models.CharField(max_length=10, blank=True, choices=[(x,x) for x in ['bouldering','rope','sport','trad']])
+    climbs = models.JSONField(default=list, blank=True)
+
     position = models.PositiveIntegerField(default=0)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     cycle = models.ForeignKey(Cycle, on_delete=models.SET_NULL, null=True, blank=True)
@@ -74,3 +79,24 @@ class SessionWorkout(models.Model):
 class DashboardPreference(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     settings = models.JSONField(default=dict)
+
+class HealthCheckPreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    frequency = models.CharField(max_length=20, default='weekly', choices=[(x,x) for x in ['off','every_workout','daily','weekly','biweekly']])
+
+class TrainingCheckIn(models.Model):
+    source = models.CharField(max_length=10, default='prompt', choices=[('prompt','Prompt'),('manual','Manual')])
+    prompt_key = models.CharField(max_length=150, unique=True, null=True, blank=True)
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    cycle = models.ForeignKey(Cycle, on_delete=models.SET_NULL, null=True, blank=True)
+    session = models.ForeignKey(Session, on_delete=models.SET_NULL, null=True, related_name='checkins')
+    week_start = models.DateField()
+    scheduled_date = models.DateField()
+    recorded_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    skipped = models.BooleanField(default=False)
+    recovery = models.PositiveSmallIntegerField(null=True, blank=True)
+    new_injury = models.BooleanField(null=True, blank=True)
+    injury_notes = models.CharField(max_length=300, blank=True)
+    sore_areas = models.JSONField(default=list, blank=True)

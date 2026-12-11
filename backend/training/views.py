@@ -68,6 +68,13 @@ class SessionViewSet(OwnedViewSet):
     queryset = Session.objects.all()
     serializer_class = SessionSerializer
     def perform_create(self, serializer):
+        if serializer.validated_data.get('kind') == 'climbing':
+            if self.request.data.get('workout_id') is not None:
+                raise ApiValidationError('Climbing sessions do not use a workout template.')
+            location=serializer.validated_data['climbing_location']
+            style=serializer.validated_data['climbing_type']
+            serializer.save(user=self.request.user,name=serializer.validated_data.get('name') or f'{location.title()} {style}',category='Climbing',minutes=0,exercises=[],results=[],status='planned',timer={},actual_minutes=None,effort=None,climbs=[])
+            return
         workout_id = self.request.data.get('workout_id')
         if not isinstance(workout_id,int):
             raise ApiValidationError('Select a workout.')
@@ -79,12 +86,40 @@ class SessionViewSet(OwnedViewSet):
             block = snapshot(session, workout)
             project(session, [block])
 
+    @action(detail=True, methods=['get','post'], url_path='check-in')
+    def check_in(self, request, pk=None):
+        from .checkins import CheckInInput, due_checkin
+        from .models import TrainingCheckIn
+        from django.db import transaction
+        from django.utils import timezone
+        from rest_framework import serializers
+        session=self.get_object()
+        if request.method=='GET':
+            date=serializers.DateField().run_validation(request.query_params.get('date'))
+            if abs((date-timezone.now().date()).days)>1: raise ApiValidationError('Use today’s local date.')
+            due=due_checkin(session,date)
+            return Response({'due':bool(due),**({'cycle_name':due['cycle'].name,'week_start':due['week_start'],'scheduled_date':due['scheduled_date']} if due else {})})
+        payload=CheckInInput(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data=dict(payload.validated_data)
+        date=data.pop('date')
+        with transaction.atomic():
+            # A user lock serializes two simultaneous starts in the same cycle week.
+            User.objects.select_for_update().get(pk=request.user.pk)
+            due=due_checkin(session,date)
+            if not due:return Response({'due':False})
+            if data['skipped']: data={'skipped':True}
+            row=TrainingCheckIn.objects.create(user=request.user,session=session,recorded_date=date,**due,**data)
+        return Response({'id':row.id,'due':False})
+
     @action(detail=True, methods=['post'], url_path='workouts')
     def edit_workouts(self, request, pk=None):
         from django.db import transaction
         from .session_structure import blocks_for, snapshot, project
         with transaction.atomic():
             session = get_object_or_404(Session.objects.select_for_update(), pk=pk, user=request.user)
+            if session.kind == 'climbing':
+                raise ApiValidationError('Climbing sessions do not contain workouts.')
             if request.data.get('operation') == 'classify':
                 from .activities import ACTIVITIES
                 activity = request.data.get('activity')
@@ -183,3 +218,35 @@ def analytics(request):
     query = AnalyticsQuery(data=request.data)
     query.is_valid(raise_exception=True)
     return Response(aggregate(request.user, query.validated_data))
+
+class TrainingCheckInViewSet(viewsets.GenericViewSet):
+    def list(self, request):
+        return Response(self.get_serializer(self.get_queryset(),many=True).data)
+    def retrieve(self, request, pk=None):
+        return Response(self.get_serializer(self.get_object()).data)
+    def create(self, request):
+        from .checkins import CheckInInput
+        from .models import TrainingCheckIn, Cycle
+        payload=CheckInInput(data=request.data);payload.is_valid(raise_exception=True)
+        data=dict(payload.validated_data);date=data.pop('date')
+        if data.pop('skipped'):
+            raise ApiValidationError('Manual check-ins require answers.')
+        cycle=Cycle.objects.filter(user=request.user,start__lte=date,end__gte=date).order_by('-start','id').first()
+        row=TrainingCheckIn.objects.create(user=request.user,cycle=cycle,session=None,source='manual',week_start=date,scheduled_date=date,recorded_date=date,**data)
+        return Response(self.get_serializer(row).data,status=201)
+    from .serializers import TrainingCheckInSerializer
+    serializer_class = TrainingCheckInSerializer
+    def get_queryset(self):
+        from .models import TrainingCheckIn
+        return TrainingCheckIn.objects.filter(user=self.request.user).select_related('cycle','session').order_by('-recorded_date','-id')
+
+@api_view(['GET','PUT'])
+def health_preferences(request):
+    from .models import HealthCheckPreference
+    from .checkins import HealthFrequencyInput
+    if request.method=='GET':
+        value=HealthCheckPreference.objects.filter(user=request.user).values_list('frequency',flat=True).first()
+        return Response({'frequency':value or 'weekly'})
+    data=HealthFrequencyInput(data=request.data);data.is_valid(raise_exception=True)
+    row,_=HealthCheckPreference.objects.update_or_create(user=request.user,defaults=data.validated_data)
+    return Response({'frequency':row.frequency})

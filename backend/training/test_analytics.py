@@ -75,3 +75,10 @@ class ChartAggregationTests(TestCase):
         settings['widgetPeriods']['chart:one']['end']='2026-10-01'
         self.assertEqual(self.client.put('/api/dashboard-preferences/',settings,format='json').status_code,400)
         self.assertEqual(self.client.get('/api/dashboard-preferences/').data['widgetPeriods']['summary']['period'],'month')
+
+    def test_separate_indicator_settings(self):
+        keys=['next','upcoming','progress','sessions','time','rpe','goal','prs','history']
+        settings={'period':'28days','start':None,'end':None,'order':keys,'visible':keys,'widths':{'sessions':'third','time':'third','rpe':'third'},'widgetPeriods':{'rpe':{'period':'week','start':None,'end':None}}}
+        response=self.client.put('/api/dashboard-preferences/',settings,format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(self.client.get('/api/dashboard-preferences/').data,settings)

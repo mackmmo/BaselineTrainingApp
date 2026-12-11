@@ -156,9 +156,66 @@
   .app{padding-left:0;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   .desktop-navigation{display:none}
   .app>.mobile-navigation-header{display:flex;align-items:center;justify-content:space-between;height:56px;min-height:56px;padding:.4rem 3%;border-bottom:1px solid var(--color-border)}
-  .app>.mobile-bottom-navigation{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;height:auto;padding:.35rem .5rem calc(.35rem + env(safe-area-inset-bottom));border-top:1px solid var(--color-border);background:var(--card)}
+  .app>.mobile-bottom-navigation{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;height:auto;padding:.35rem .5rem calc(.35rem + env(safe-area-inset-bottom));border-top:1px solid var(--color-border);background:var(--card)}
   .mobile-bottom-navigation button{height:52px;display:flex;flex-direction:column;gap:.15rem;font-size:.7rem;padding:.3rem;min-width:0;border:0}
   .mobile-bottom-navigation button svg{width:20px;height:20px}
   .mobile-bottom-navigation button[aria-current=page]{background:var(--accent);font-weight:600}
  }
+}
+
+@layer components {
+ .workout-columns{grid-template-columns:minmax(300px,1.4fr) minmax(220px,1fr)}
+ .desktop-exercise-library{min-height:0;min-width:0;display:flex}
+ .desktop-exercise-library>.workout-library-pane{height:100%;width:100%;min-height:0;overflow:hidden}
+ .mobile-library-trigger{display:none}
+ .exercise-library-dialog{height:min(80dvh,700px);max-height:80dvh;overflow:hidden}
+ .exercise-library-dialog>.workout-library-pane{flex:1;min-height:0;height:auto;border:0;overflow:hidden}
+ .exercise-library-dialog .workout-pane-heading{padding-right:3rem}
+ .exercise-library-dialog .workout-library-name strong,.exercise-library-dialog .workout-library-name small{display:block;text-align:left;white-space:normal}
+ .exercise-library-dialog .workout-library-name small{font-size:.72rem;color:var(--color-muted-foreground)}
+ @media(max-width:700px){
+  .workout-columns{display:flex;flex-direction:column;height:auto}
+  .workout-columns .desktop-exercise-library{display:none}
+  .workout-columns>.workout-editor-pane{height:auto;min-height:360px}
+  .workout-editor-scroll{flex:none;max-height:45dvh}
+  .mobile-library-trigger{display:inline-flex}
+  .workout-exercise-heading{gap:.5rem;padding:.5rem .75rem}
+  .workout-exercise-heading h3{font-size:.85rem}
+ }
+}
+
+@layer components {
+ @media(min-width:701px){
+  .app>main.planner-page{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .planner-page>div:not([hidden]):has(>.workout-workspace){display:flex;flex:1;min-height:0}
+  .planner-page .workout-workspace{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+  .workout-workspace>.workout-page-heading{flex-shrink:0}
+  .workout-workspace>.workout-columns{flex:1;min-height:0;height:auto;grid-template-rows:minmax(0,1fr)}
+  .workout-columns>.workout-editor-pane,.workout-columns>.desktop-exercise-library{height:100%;min-height:0}
+  .desktop-exercise-library>.workout-library-pane{height:100%;min-height:0}
+  .workout-library-scroll,.workout-editor-scroll{flex:1;min-height:0;overflow:hidden}
+ }
+}
+
+@layer components {
+ @media(min-width:701px){.dashboard-widget-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.widget-half{grid-column:span 3}.widget-third{grid-column:span 2}.widget-full{grid-column:1/-1}}
+ @media(max-width:700px){.widget-third{grid-column:1/-1}}
+ .dashboard-widget>.indicator-card{min-height:155px}
+ .indicator-value{font-size:clamp(1.7rem,9cqi,2.8rem);font-weight:600;line-height:1.2;margin:.6rem 0;font-variant-numeric:tabular-nums}
+ .indicator-value small{font-size:.85rem;font-weight:400}
+}
+
+/* Home and Health check share the same compact shadcn card treatment. */
+@layer components {
+ .home-dashboard.dashboard-theme{max-width:none;margin:0;gap:1rem}
+ .home-landing-header{max-width:none;padding:0!important;border:0;margin:0 0 1rem!important}
+ .dashboard-theme .dashboard-widget-grid{gap:.75rem}
+ .dashboard-theme .dashboard-widget{border:0;border-radius:.5rem;box-shadow:none;background:transparent;overflow:visible}
+ .dashboard-theme .dashboard-widget>.panel{border:1px solid var(--color-border);border-radius:.5rem;background:var(--card);box-shadow:none;padding:1rem;min-height:0;height:100%}
+ .dashboard-theme .dashboard-widget>.panel>h2,.dashboard-theme .dashboard-widget>.panel>.home-card-line{border-bottom:0;padding-bottom:0;margin-bottom:.6rem}
+ .dashboard-theme .dashboard-widget h2{font-size:1.1rem;line-height:1.4;font-weight:600}
+ .dashboard-theme .indicator-value{font-size:1.5rem;font-weight:600;line-height:1.35;margin:.25rem 0}
+ .dashboard-theme .home-session-header{margin-bottom:0}
+ .dashboard-theme .widget-toolbar{top:.65rem;right:.65rem}
+ .dashboard-theme .dashboard-widget .goal-countdown{font-size:1.5rem}
 }

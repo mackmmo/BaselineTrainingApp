@@ -1,3 +1,4 @@
+import {climbingLabel} from './ClimbingSession';
 import {Button} from './components/ui/button';
 import {Separator} from './components/ui/separator';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from './components/ui/dialog';
@@ -6,7 +7,7 @@ import {AppAlert} from './components/app-ui';
 import {AppCard,AppButton,AppLabel,AppSelect,AppInput,Table,TableHeader,TableRow,TableHead,TableBody,TableCell} from './components/app-ui';
 import React, { useEffect, useState } from 'react';
 import { SessionInspect } from './SessionInspect';
-import { defaultDashboard, dashboardRange, periodSessions } from './dashboardData';
+import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData';
 import { api } from './api';
 import { SessionExercises } from './SessionExercises';
 import { nextUnstarted, goalDays, forcePRs, upcomingWeek, weekDates } from './homeData.js';
@@ -29,7 +30,7 @@ export function HomeDashboard({
     [preferencesLoading, setPreferencesLoading] = useState(true);
   useEffect(() => {
     api('dashboard-preferences/').then(saved => {
-      if (saved) setSettings(saved);
+      if (saved) setSettings(normalizeDashboard(saved));
     }).catch(e => setError(e.message)).finally(() => setPreferencesLoading(false));
   }, []);
   const range = dashboardRange(settings.widgetPeriods?.summary||settings, today);
@@ -70,7 +71,7 @@ export function HomeDashboard({
   const cards = {
     next: <AppCard className="panel home-next" as="section">
  <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))setInspectId(next.id);}}>
- <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.minutes} min · {next.exercises.length} exercises</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || !next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
+ <p className="eyebrow">Next Session</p>{next ? <><div className="home-card-line"><div><h2>{next.name}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?climbingLabel(next):`${next.minutes} min · ${next.exercises.length} exercises`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>Begin</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
  <section aria-label="Week schedule"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="eyebrow m-0">Week Schedule</p><span className="text-xs text-muted-foreground">{upcomingDays[0].label} – {upcomingDays[6].label}</span></div>
  <div><div className="week-snapshot-grid">
@@ -82,7 +83,13 @@ export function HomeDashboard({
  </div></div>
 </section></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
-    summary: <AppCard className="panel" as="section"><h2>Period summary</h2><p className="muted">{range.label} · {scope}</p><dl className="home-week"><div><dt>Sessions completed</dt><dd>{week.length}</dd></div><div><dt>Logged minutes</dt><dd>{week.reduce((sum, s) => sum + (s.actual_minutes || 0), 0)}</dd></div><div><dt>Avg RPE</dt><dd>{rpes.length ? (rpes.reduce((sum, s) => sum + s.effort, 0) / rpes.length).toFixed(1) : '—'}</dd></div></dl></AppCard>,
+    ...Object.fromEntries(['sessions','time','rpe'].map(key=>{
+      const indicatorRange=dashboardRange(settings.widgetPeriods?.[key]||settings,today);
+      const records=periodSessions(sessions,indicatorRange),rated=records.filter(s=>s.effort!=null);
+      const title={sessions:'Sessions completed',time:'Training time',rpe:'Average RPE'}[key];
+      const value=key==='sessions'?records.length:key==='time'?records.reduce((n,s)=>n+(s.timer?.started_at!=null?(s.timer.elapsed_ms||0)/60000:(s.actual_minutes||0)),0).toFixed(0):rated.length?(rated.reduce((n,s)=>n+s.effort,0)/rated.length).toFixed(1):'—';
+      return [key,<AppCard className="panel indicator-card" as="section"><h2>{title}</h2><p className="indicator-value">{value}{key==='time'&&<small> min</small>}</p><p className="text-xs text-muted-foreground">{indicatorRange.label}</p></AppCard>];
+    })),
     goal: <AppCard className="panel" as="section"><div className="home-card-line"><h2>Training goal</h2>{goal && !editing && <AppButton onClick={() => setEditing(true)}>Edit</AppButton>}</div>{goal && !editing ? <><h3>{goal.name}</h3><strong className="goal-countdown">{days > 0 ? `${Math.floor(days / 7)} weeks · ${days % 7} days` : days === 0 ? 'Starts today' : 'Goal date reached'}</strong><p className="muted">{goal.date}</p></> : <form onSubmit={async e => {
         e.preventDefault();
         setSaving(true);
@@ -112,7 +119,7 @@ export function HomeDashboard({
               })}</TableRow>)}</TableBody></Table></> : <p>No completed peak-force or 10-second-average assessments yet.</p>}</AppCard>,
     history: <AppCard className="panel" as="section"><h2>Session history</h2><p className="muted">{historyRange.label}</p>{!history.length ? <p>No completed sessions in this period.</p> : <><div className="compact-history">{history.slice(0, historyLimit).map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date} · {s.actual_minutes} min · RPE {s.effort ?? '—'}</small></div><AppButton type="button" className="trash-button" disabled={busy} aria-label={`Delete ${s.name} on ${s.date}`} title="Delete workout session" onClick={() => onDelete(s)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" /></svg></AppButton></article>)}</div>{historyLimit < history.length && <AppButton onClick={() => setHistoryLimit(n => n + 8)}>Show more</AppButton>}</>}</AppCard>
   };
-  return <div className="home-dashboard">{inspected && <SessionInspect session={inspected} onClose={() => setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />}{error && <AppAlert>{error}</AppAlert>}{selectedWeekDay&&<Dialog open onOpenChange={open=>{if(!open)setSelectedWeekDay(null);}}><DialogContent className="sm:max-w-2xl" aria-describedby={undefined}><DialogHeader><DialogTitle>{new Date(selectedWeekDay+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'})}</DialogTitle></DialogHeader>
+  return <div className="home-dashboard dashboard-theme">{inspected && <SessionInspect session={inspected} onClose={() => setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts} />}{error && <AppAlert>{error}</AppAlert>}{selectedWeekDay&&<Dialog open onOpenChange={open=>{if(!open)setSelectedWeekDay(null);}}><DialogContent className="sm:max-w-2xl" aria-describedby={undefined}><DialogHeader><DialogTitle>{new Date(selectedWeekDay+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'})}</DialogTitle></DialogHeader>
  {daySessions.length?daySessions.map(session=><section key={session.id} className="week-day-session"><h3>{session.name}</h3><p className="text-xs text-muted-foreground">{session.status==='completed'?'Completed':session.status==='in_progress'?'In progress':'Scheduled'}</p>
  {session.status!=='completed'&&<form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);onEditSession(session,{name:data.get('name').trim(),date:data.get('date')});}}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={busy} defaultValue={session.name}/></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={busy} defaultValue={session.date}/></AppLabel></div><AppButton disabled={busy}>Save session</AppButton></form>}
  <SessionExercises session={session} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>

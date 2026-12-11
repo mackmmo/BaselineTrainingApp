@@ -1,5 +1,5 @@
-export const dashboardSections={next:'Next Session',upcoming:'Upcoming sessions',progress:'In progress',summary:'Period summary',goal:'Training goal',prs:'All-time force PRs',history:'Session history'};
-export const defaultWidgetWidths={summary:'half',goal:'half',prs:'half',history:'half',progress:'full'};
+export const dashboardSections={next:'Next Session',upcoming:'Upcoming sessions',progress:'In progress',sessions:'Sessions completed',time:'Training time',rpe:'Average RPE',goal:'Training goal',prs:'All-time force PRs',history:'Session history'};
+export const defaultWidgetWidths={sessions:'third',time:'third',rpe:'third',goal:'half',prs:'half',history:'half',progress:'full'};
 export const defaultDashboard={widths:defaultWidgetWidths,period:'28days',start:null,end:null,order:Object.keys(dashboardSections),visible:Object.keys(dashboardSections)};
 export function dashboardRange(settings,today){
  const date=new Date(today+'T12:00:00Z');
@@ -14,3 +14,12 @@ export function dashboardRange(settings,today){
 export function periodSessions(sessions,range){return sessions.filter(s=>s.status==='completed'&&(!range.start||s.date>=range.start)&&s.date<=range.end);}
 
 export function inCycle(record,cycle){return !cycle||record.cycle===cycle.id||(!record.cycle&&record.date>=cycle.start&&record.date<=cycle.end);}
+
+export function normalizeDashboard(saved){
+ if(!saved.order.includes('summary'))return saved;
+ const indicators=['sessions','time','rpe'];
+ const expand=keys=>[...new Set((keys||[]).flatMap(k=>k==='summary'?indicators:[k]))];
+ const widgetPeriods={...saved.widgetPeriods};
+ for(const key of indicators)if(!widgetPeriods[key]&&widgetPeriods.summary)widgetPeriods[key]={...widgetPeriods.summary};
+ return {...saved,order:expand(saved.order),visible:expand(saved.visible),layout:expand(saved.layout),widths:{...saved.widths,...Object.fromEntries(indicators.map(k=>[k,saved.widths?.[k]||'third']))},widgetPeriods};
+}

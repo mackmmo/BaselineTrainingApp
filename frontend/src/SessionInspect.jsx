@@ -8,5 +8,5 @@ export function SessionInspect({
 }) {
   return <Dialog open onOpenChange={open => {
     if (!open) onClose();
-  }}><DialogContent className="sm:max-w-xl"><DialogHeader><DialogTitle>{session.name}</DialogTitle><DialogDescription>{session.date} · {session.exercises.length} exercises</DialogDescription></DialogHeader><SessionExercises session={session} {...props} /></DialogContent></Dialog>;
+  }}><DialogContent className="sm:max-w-xl"><DialogHeader><DialogTitle>{session.name}</DialogTitle><DialogDescription>{session.date}{session.kind==='climbing'?' · Climbing':` · ${session.exercises.length} exercises`}</DialogDescription></DialogHeader><SessionExercises session={session} {...props} /></DialogContent></Dialog>;
 }

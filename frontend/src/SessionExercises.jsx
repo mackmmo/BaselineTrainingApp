@@ -1,3 +1,4 @@
+import {ClimbingDetails} from './ClimbingSession';
 import {activityTypes} from './activityTypes';
 import {AppButton,Disclosure,AppLabel,AppSelect} from './components/app-ui';
 import React from 'react';
@@ -12,6 +13,7 @@ export function SessionExercises({
   workouts = [],
   onWorkouts
 }) {
+  if(session.kind==='climbing')return <ClimbingDetails session={session}/>;
   const blocks = session.workouts || [{
     id: null,
     name: session.name,
