@@ -32,7 +32,7 @@ class ClimbingSessionTests(TestCase):
             self.assertEqual(response.data['climbs'],climbs)
             self.assertEqual(self.client.get(url).data['workouts'],[])
         response=self.client.post('/api/analytics/',{'metric':'time','group':'activity','end':'2026-12-10'},format='json')
-        self.assertEqual(response.data['data'][0]['label'],'Route climbing')
+        self.assertEqual(response.data['data'][0]['label'],'Sport climbing')
         self.assertEqual(response.data['data'][0]['value'],120)
         self.assertEqual(response.data['unallocated_minutes'],0)
 
@@ -46,3 +46,44 @@ class ClimbingSessionTests(TestCase):
         self.client.force_authenticate(User.objects.create_user('other-climber'))
         self.assertEqual(self.client.get(url).status_code,404)
         self.assertEqual(self.client.patch(url,{'climbs':[row]},format='json').status_code,404)
+
+    def test_climbing_time_and_counts_group_by_type(self):
+        for location,style,minutes in [('indoor','bouldering',10),('outdoor','bouldering',20),('indoor','rope',30),('outdoor','sport',40),('outdoor','trad',50)]:
+            item=self.create(location,style).data
+            session=Session.objects.get(pk=item['id'])
+            session.status='completed'
+            session.actual_minutes=minutes
+            if style=='trad':
+                # Recorded timer takes precedence over the manual total.
+                session.timer={'started_at':1000,'elapsed_ms':3600000}
+            session.save()
+        self.create('indoor','bouldering')  # Planned sessions do not count.
+        for group in ['activity','exercise','workout','category']:
+            for metric,expected in [('time',{'Bouldering':30,'Rope climbing':30,'Sport climbing':40,'Trad climbing':60}),('count',{'Bouldering':2,'Rope climbing':1,'Sport climbing':1,'Trad climbing':1})]:
+                with self.subTest(group=group,metric=metric):
+                    result=self.client.post('/api/analytics/',{'metric':metric,'group':group,'end':'2026-12-10'},format='json').data
+                    self.assertEqual({row['label']:row['value'] for row in result['data']},expected)
+                    self.assertEqual(result['unallocated_minutes'],0)
+                    self.assertEqual(result['unit'],'min' if metric=='time' else 'sessions')
+        for metric,total in [('time',160),('count',5)]:
+            result=self.client.post('/api/analytics/',{'metric':metric,'group':'week','end':'2026-12-10'},format='json').data
+            self.assertEqual(result['data'][0]['value'],total)
+
+    def test_mixed_workouts_and_climbing_counts_and_filters(self):
+        from .models import SessionWorkout
+        item=self.create('outdoor','sport').data
+        climb=Session.objects.get(pk=item['id'])
+        climb.status='completed'
+        climb.actual_minutes=30
+        climb.save()
+        training=Session.objects.create(user=self.user,date='2026-12-10',name='Strength',category='Strength',minutes=20,actual_minutes=20,status='completed')
+        SessionWorkout.objects.create(session=training,name='Strength',category='Strength')
+        result=self.client.post('/api/analytics/',{'metric':'count','group':'workout','end':'2026-12-10'},format='json').data
+        self.assertEqual({r['label']:r['value'] for r in result['data']},{'Strength':1,'Sport climbing':1})
+        self.assertEqual(result['unit'],'entries')
+        result=self.client.post('/api/analytics/',{'metric':'time','group':'workout','end':'2026-12-10'},format='json').data
+        self.assertEqual(sum(r['value'] for r in result['data']),50)
+        result=self.client.post('/api/analytics/',{'metric':'count','group':'workout','start':'2026-12-11','end':'2026-12-12'},format='json').data
+        self.assertEqual(result['data'],[])
+        self.client.force_authenticate(User.objects.create_user('analytics-other'))
+        self.assertEqual(self.client.post('/api/analytics/',{'metric':'count','group':'workout','end':'2026-12-10'},format='json').data['data'],[])

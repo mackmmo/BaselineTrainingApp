@@ -82,3 +82,41 @@ class ChartAggregationTests(TestCase):
         response=self.client.put('/api/dashboard-preferences/',settings,format='json')
         self.assertEqual(response.status_code,200,response.data)
         self.assertEqual(self.client.get('/api/dashboard-preferences/').data,settings)
+
+    def chart(self, metric, group):
+        response=self.client.post('/api/analytics/',{'metric':metric,'group':group,'end':'2026-12-31'},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        return response.data
+
+    def test_single_workout_total_needs_no_exercise_timer(self):
+        session=self.session(actual_minutes=45)
+        SessionWorkout.objects.create(session=session,name='Hangs',category='Strength')
+        for group,label in [('workout','Hangs'),('category','Strength')]:
+            result=self.chart('time',group)
+            self.assertEqual(result['data'],[{'label':label,'value':45,'count':1}])
+            self.assertEqual(result['allocated_minutes'],45)
+            self.assertEqual(result['unallocated_minutes'],0)
+        self.assertEqual(self.chart('count','workout')['data'],[{'label':'Hangs','value':1,'count':1}])
+
+    def test_legacy_snapshot_counts_and_totals_without_database_mutation(self):
+        self.session(actual_minutes=20,exercises=[{'name':'Repeaters','activity':'hangboarding'}],results=[{'done':True}])
+        self.assertEqual(self.chart('time','workout')['data'][0]['value'],20)
+        self.assertEqual(self.chart('count','workout')['data'],[{'label':'Training','value':1,'count':1}])
+        self.assertEqual(self.chart('count','activity')['data'][0]['label'],'Hangboarding')
+        self.assertEqual(SessionWorkout.objects.count(),0)
+
+    def test_ambiguous_multi_workout_time_stays_unallocated(self):
+        session=self.session(timer={'started_at':1000,'elapsed_ms':300000,'exercise_ms':{'hang':60000}})
+        SessionWorkout.objects.create(session=session,name='Hangs',category='Strength',exercises=[{'id':'hang','name':'Repeaters','activity':'hangboarding'}])
+        SessionWorkout.objects.create(session=session,name='PT',category='Recovery',dropped=True)
+        result=self.chart('time','workout')
+        self.assertEqual({r['label']:r['value'] for r in result['data']},{'Hangs':1,'Unallocated time':4})
+        self.assertEqual(result['allocated_minutes']+result['unallocated_minutes'],5)
+        self.assertEqual(self.chart('count','workout')['data'],[{'label':'Hangs','value':1,'count':1}])
+
+    def test_partial_single_workout_timing_does_not_double_count(self):
+        session=self.session(timer={'started_at':1000,'elapsed_ms':300000,'exercise_ms':{'hang':60000}})
+        SessionWorkout.objects.create(session=session,name='Hangs',category='Strength',exercises=[{'id':'hang','name':'Repeaters','activity':'hangboarding'}])
+        result=self.chart('time','workout')
+        self.assertEqual([(r['label'],r['value']) for r in result['data']],[('Hangs',5)])
+        self.assertEqual(result['unallocated_minutes'],0)

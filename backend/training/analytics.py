@@ -1,9 +1,12 @@
 from collections import defaultdict
 from datetime import timedelta
+from types import SimpleNamespace
 from rest_framework import serializers
 from .models import Session
 
 ACTIVITY_LABELS = {'bouldering':'Bouldering','hangboarding':'Hangboarding','strength':'Strength','recovery':'Recovery','physical_therapy':'Physical Therapy','route_climbing':'Route climbing','campus_board':'Campus board','warm_up':'Warm-up','unclassified':'Unclassified'}
+
+CLIMBING_LABELS = {'bouldering':'Bouldering', 'rope':'Rope climbing', 'sport':'Sport climbing', 'trad':'Trad climbing'}
 
 class AnalyticsQuery(serializers.Serializer):
     metric = serializers.ChoiceField(choices=['time','count','sessions','rpe'])
@@ -23,7 +26,7 @@ def aggregate(user, query):
         records = records.filter(date__gte=query['start'])
     values, counts = defaultdict(float), defaultdict(int)
     allocated_ms = unallocated_ms = 0
-    session_count = 0
+    session_count = climbing_count = 0
     group, metric = query['group'], query['metric']
     def bucket(date):
         if group == 'month': return date.strftime('%Y-%m')
@@ -42,17 +45,25 @@ def aggregate(user, query):
             if session.effort is not None: add(date_key, session.effort)
             continue
         if session.kind == 'climbing':
-            # One session duration, never a synthetic exercise/workout allocation.
-            if metric == 'time':
-                timer=session.timer or {}
-                duration=timer.get('elapsed_ms',0) if timer.get('started_at') is not None else (session.actual_minutes or 0)*60000
-                label={'activity':'Bouldering' if session.climbing_type=='bouldering' else 'Route climbing','category':'Climbing','exercise':f'{session.climbing_location.title()} {session.climbing_type}','workout':'Climbing (no workout)'}.get(group,date_key)
+            climbing_count += 1
+            # Each completed outing contributes once, regardless of route logs.
+            label = date_key if group in ['day','week','month'] else CLIMBING_LABELS.get(session.climbing_type, 'Climbing')
+            if metric == 'count':
+                add(label, 1)
+            elif metric == 'time':
+                timer = session.timer or {}
+                duration = timer.get('elapsed_ms',0) if timer.get('started_at') is not None else (session.actual_minutes or 0)*60000
                 if duration: add(label,duration/60000)
-                allocated_ms+=duration
-            # Exercise/workout counts retain their existing meaning.
+                allocated_ms += duration
             continue
+        # Older imports may predate SessionWorkout snapshots. Read their stored
+        # session snapshot without creating database rows during an analytics query.
+        workouts = list(session.workout_blocks.all()) or [SimpleNamespace(
+            name=session.name, category=session.category, dropped=False,
+            exercises=session.exercises, results=session.results,
+        )]
         if metric == 'count':
-            for workout in session.workout_blocks.all():
+            for workout in workouts:
                 if workout.dropped: continue
                 if group in ['activity','exercise']:
                     for index, exercise in enumerate(workout.exercises):
@@ -65,7 +76,7 @@ def aggregate(user, query):
         timer = session.timer or {}
         timings = timer.get('exercise_ms', {})
         matched = 0
-        for workout in session.workout_blocks.all():
+        for workout in workouts:
             for exercise in workout.exercises:
                 duration = timings.get(exercise.get('id'), 0)
                 if not isinstance(duration, (float, int)) or duration <= 0: continue
@@ -76,9 +87,19 @@ def aggregate(user, query):
         total = timer.get('elapsed_ms',0) if timer.get('started_at') is not None else (session.actual_minutes or 0)*60000
         total = max(total, sum(v for v in timings.values() if isinstance(v,(int,float)) and v>0), matched)
         remainder = max(0,total-matched)
+        # A session total is attributable at the workout/category level when
+        # every snapshot has the same label, even without an exercise ledger.
+        # Include dropped snapshots: recorded time may have been spent on them.
+        if remainder and group in ['workout', 'category']:
+            labels = {workout.name if group == 'workout' else workout.category for workout in workouts}
+            if len(labels) == 1:
+                add(labels.pop(), remainder/60000)
+                matched += remainder
+                remainder = 0
         if remainder: add(date_key if group in ['day','week','month'] else 'Unallocated time',remainder/60000)
         allocated_ms += matched
         unallocated_ms += remainder
     data=[{'label':label,'value':amount/counts[label] if metric=='rpe' else amount,'count':counts[label]} for label,amount in values.items()]
     data.sort(key=(lambda r:r['label']) if group in ['day','week','month'] else (lambda r:(-r['value'],r['label'])))
-    return {'data':data,'unit':'min' if metric=='time' else 'RPE' if metric=='rpe' else ('exercises' if group in ['activity','exercise'] else 'workouts') if metric=='count' else 'sessions','session_count':session_count,'allocated_minutes':allocated_ms/60000,'unallocated_minutes':unallocated_ms/60000}
+    count_unit = ('sessions' if climbing_count == session_count else 'entries') if climbing_count else ('exercises' if group in ['activity','exercise'] else 'workouts')
+    return {'data':data,'unit':'min' if metric=='time' else 'RPE' if metric=='rpe' else count_unit if metric=='count' else 'sessions','session_count':session_count,'allocated_minutes':allocated_ms/60000,'unallocated_minutes':unallocated_ms/60000}
