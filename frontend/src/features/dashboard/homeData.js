@@ -52,6 +52,7 @@ export function sessionActivityTitle(session) {
 }
 
 export function nextSession(sessions){
+ sessions=sessions.filter(session=>session.status!=='planned'||!session.workouts?.length||session.workouts.some(workout=>!workout.dropped));
  const active=sessions.filter(s=>s.status==='in_progress').sort((a,b)=>a.date.localeCompare(b.date)||(a.position||0)-(b.position||0)||a.id-b.id);
  return active[0]||nextUnstarted(sessions);
 }

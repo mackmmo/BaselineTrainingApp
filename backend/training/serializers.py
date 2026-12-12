@@ -131,6 +131,8 @@ class SessionSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         from .session_structure import blocks_for
         data = super().to_representation(instance)
+        if instance.climbing_location == 'indoor' and instance.name in ('Indoor bouldering', 'Indoor rope climbing', 'Indoor rope'):
+            data['name'] = instance.name.replace('Indoor ', 'Gym ', 1)
         blocks = blocks_for(instance)
         data['workouts'] = [{'id': b.id, 'name': b.name, 'category': b.category, 'minutes': b.minutes, 'dropped': b.dropped, 'exercises': b.exercises, 'results': b.results} for b in blocks]
         data['exercises'] = [{**e, 'workout_id': b.id, 'workout_name': b.name} for b in blocks if not b.dropped for e in b.exercises]

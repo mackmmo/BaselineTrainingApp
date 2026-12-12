@@ -104,6 +104,7 @@ export default function App() {
     setError('');
     try {
       await fn();
+      return true;
     } catch (e) {
       setError(e.message);
     } finally {
@@ -253,8 +254,11 @@ export default function App() {
   }
   async function editSessionWorkouts(session, change) {
     if (busy) return;
-    if (change.operation === 'drop' && !(await confirmAction('Drop this workout from the session? Recorded results will be kept.'))) return;
-    await run(async () => {
+    if (change.operation === 'drop') {
+      const name=session.workouts.find(workout=>workout.id===change.id)?.name||'workout';
+      if(!(await confirmAction(`Drop “${name}” from ${session.date}? Recorded results will be kept.`)))return;
+    }
+    return run(async () => {
       const isActive = page === 'session' && active?.id === session.id;
       if (isActive) await api(`sessions/${session.id}/`, 'PATCH', {
         results: active.results,
@@ -319,7 +323,7 @@ export default function App() {
                   }
                 }} /></div><div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2><div className="selected-blocks">{blocksOnDate(cycle ? [cycle] : cycles, selected).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
-                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div><p className="muted">{shown.filter(s => s.date === selected).length} sessions · {shownAssessments.filter(a => a.date === selected).length} assessments</p><DayPlanner initialType={planType} key={`${selected}:${cycleId}:${planType}`} date={selected} cycleId={cycleId} workouts={workouts} onSaved={refresh} onAssessment={openAssessment} onNewWorkout={()=>nav('planner')} /><DayActivities workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div><p className="muted">{shown.filter(s => s.date === selected).length} sessions · {shownAssessments.filter(a => a.date === selected).length} assessments</p><DayPlanner initialType={planType} key={`${selected}:${cycleId}:${planType}`} date={selected} cycleId={cycleId} workouts={workouts} onSaved={refresh} onAssessment={openAssessment} onNewWorkout={()=>nav('planner')} /><DayActivities onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
                     if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();

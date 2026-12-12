@@ -95,7 +95,8 @@ class SessionViewSet(OwnedViewSet):
                 from django.utils import timezone
                 now = int(timezone.now().timestamp()*1000)
                 timer = dict(elapsed_ms=0, started_at=now, running_since=now, stopped_at=None, updated_at=now)
-            name = serializer.validated_data.get('name') or f'{location.title()} {style}'
+            location_label = 'Gym' if location == 'indoor' else location.title()
+            name = serializer.validated_data.get('name') or f'{location_label} {style}'
             serializer.save(user=self.request.user, name=name, category='Climbing',
                             minutes=serializer.validated_data.get('minutes',0), exercises=[], results=[],
                             status='in_progress' if start else 'planned', timer=timer,
@@ -191,6 +192,21 @@ class SessionViewSet(OwnedViewSet):
                     raise ApiValidationError('Select a workout.')
                 workout = get_object_or_404(Workout, pk=workout_id, user=request.user)
                 blocks.append(snapshot(session, workout, len(blocks)))
+            elif operation == 'edit_exercise':
+                from .serializers import ExerciseSerializer
+                block = next((b for b in blocks if b.id == request.data.get('id') and not b.dropped), None)
+                if not block:
+                    raise ApiValidationError('Workout is no longer available.')
+                exercise_id = request.data.get('exercise_id')
+                index = next((i for i, item in enumerate(block.exercises) if item.get('id') == exercise_id), None)
+                if not exercise_id or index is None:
+                    raise ApiValidationError('Exercise is no longer available.')
+                if index < len(block.results) and block.results[index].get('done'):
+                    raise ApiValidationError('This exercise is already complete.')
+                edited = ExerciseSerializer(data=request.data.get('exercise'))
+                edited.is_valid(raise_exception=True)
+                block.exercises[index] = dict(edited.validated_data, id=exercise_id)
+                block.save(update_fields=['exercises'])
             elif operation == 'drop':
                 block = next((b for b in blocks if b.id == request.data.get('id')), None)
                 if block is None:
@@ -198,7 +214,7 @@ class SessionViewSet(OwnedViewSet):
                 block.dropped = True
                 block.save(update_fields=['dropped'])
             else:
-                raise ApiValidationError('Choose add or drop.')
+                raise ApiValidationError('Unknown workout operation.')
             project(session, blocks)
             return Response(self.get_serializer(session).data)
 

@@ -27,6 +27,11 @@ test('next session title lists unique active activities instead of the first wor
  assert.equal(sessionActivityTitle({workouts:[]}),'No activities');
 });
 import {nextSession} from '../src/features/dashboard/homeData.js';
+test('dropping the last planned workout advances Next Session without hiding climbs',()=>{
+ const empty={id:1,date:'2026-12-10',status:'planned',workouts:[{dropped:true}]};
+ const climb={id:2,date:'2026-12-11',status:'planned',kind:'climbing',workouts:[]};
+ assert.equal(nextSession([empty,climb]),climb);
+});
 test('home prioritizes the active session and returns an aborted session to next',()=>{
  const current={id:1,date:'2026-12-11',status:'in_progress'},tomorrow={id:2,date:'2026-12-12',status:'planned'};
  assert.equal(nextSession([tomorrow,current]).id,1);

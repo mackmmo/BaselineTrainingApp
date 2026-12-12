@@ -300,6 +300,26 @@ class SessionStructureTests(TestCase):
         self.session = created.data
         self.url = f"/api/sessions/{self.session['id']}/"
 
+    def test_edit_only_selected_snapshot_and_preserve_identity(self):
+        added = self.client.post(self.url+'workouts/',{'operation':'add','workout_id':self.template.id},format='json')
+        first, second = added.data['workouts']
+        exercise_id = second['exercises'][0]['id']
+        change = dict(operation='edit_exercise', id=second['id'], exercise_id=exercise_id,
+                      exercise=dict(name='Pull-up', target='8 reps', prescription={'reps':'8'}, id='other'))
+        def edit(**overrides):
+            return self.client.post(self.url+'workouts/', {**change, **overrides}, format='json')
+        self.assertEqual(edit(id=first['id']).status_code,400)
+        self.assertEqual(edit(exercise={}).status_code,400)
+        saved = edit()
+        self.assertEqual(saved.status_code,200,saved.data)
+        self.assertEqual(saved.data['exercises'][2]['id'],exercise_id)
+        self.assertEqual(saved.data['exercises'][2]['prescription'],{'reps':'8'})
+        self.assertEqual(saved.data['exercises'][0]['target'],'5 reps')
+        self.template.refresh_from_db()
+        self.assertEqual(self.template.exercises[0]['target'],'5 reps')
+        self.client.post(self.url+'workouts/',dict(operation='drop',id=second['id']),format='json')
+        self.assertEqual(edit().status_code,400)
+
     def test_multiple_workouts_drop_preserves_results_and_template(self):
         added = self.client.post(self.url+'workouts/',{'operation':'add','workout_id':self.template.id},format='json')
         self.assertEqual(added.status_code,200,added.data)

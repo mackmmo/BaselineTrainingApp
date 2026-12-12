@@ -1,38 +1,46 @@
 import React,{useState} from 'react';
-import {ChevronRight,Plus} from 'lucide-react';
-import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
+import {Plus,ChevronRight} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {formatDuration,plannedMinutes} from '../../lib/duration.js';
 import {weekDates,sessionWorkoutNames} from './homeData.js';
 
 export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
- const [selected,setSelected]=useState(today);
  const days=weekDates(today).map(date=>({date,sessions:sessions.filter(s=>s.date===date).sort((a,b)=>(a.position||0)-(b.position||0)||a.id-b.id)}));
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+plannedMinutes(s),0));
  const maximum=Math.max(1,...totals);
- const value=days.some(d=>d.date===selected)?selected:today;
+ const [selectedDate,setSelectedDate]=useState(today);
+ const selected=days.find(day=>day.date===selectedDate)??days.find(day=>day.date===today);
+ const selectedTotal=totals[days.indexOf(selected)];
+ const dayLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
  const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
  return <section aria-label="Week schedule" className="week-strip">
   <div className="mb-3 flex items-center justify-between gap-2"><p className="eyebrow m-0">Week Schedule</p><span className="text-xs text-muted-foreground" title={`${dateLabel(days[0].date)} – ${dateLabel(days[6].date)}`}>This Week</span></div>
-  <Tabs value={value} onValueChange={setSelected}>
-   <TabsList className="week-strip-tabs" aria-label="Days of the week">
+  <div className="week-strip-tabs" role="group" aria-label="Days of the week">
     {days.map((day,index)=>{
      const weekday=new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'});
      const missing=day.sessions.some(s=>plannedMinutes(s)===0);
-     return <TabsTrigger key={day.date} value={day.date} className="week-strip-day" aria-label={`${weekday} ${dateLabel(day.date)}, ${day.sessions.length?`${formatDuration(totals[index])}${missing?', some durations not set':''}`:'no sessions'}`} aria-current={day.date===today?'date':undefined}>
+     return <Button key={day.date} onClick={()=>setSelectedDate(day.date)} type="button" variant="ghost" className="week-strip-day" aria-label={`${weekday} ${dateLabel(day.date)}, ${day.sessions.length?`${formatDuration(totals[index])}${missing?', some durations not set':''}`:'no sessions'}`} aria-pressed={day===selected} aria-current={day.date===today?'date':undefined}>
       <span className="week-strip-weekday">{weekday}</span>
       <span className="week-strip-ring">
        <svg viewBox="0 0 40 40" className="size-full" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".12"/>{totals[index]>0&&<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength="100" strokeDasharray={`${totals[index]/maximum*100} 100`} strokeLinecap="round" transform="rotate(-90 20 20)"/>}</svg>
        <span>{Number(day.date.slice(-2))}</span>
       </span>
       <span className={`week-strip-dot ${day.date===today?'is-today':''}`} aria-hidden="true"/>
-     </TabsTrigger>;
+     </Button>;
     })}
-   </TabsList>
-   {days.map((day,index)=><TabsContent key={day.date} value={day.date} className="mt-2 min-w-0">
-    <div className="mb-1 flex items-center justify-between"><span className="text-xs font-medium">{new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})}{totals[index]>0&&` · ${formatDuration(totals[index])}`}</span>{onPlan&&<Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>onPlan(day.date)}><Plus className="size-3"/>Add</Button>}</div>
-    {day.sessions.length?<div className="divide-y">{day.sessions.map(session=><Button key={session.id} variant="ghost" disabled={busy} className="h-auto w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onInspect(session.id)}><span className="min-w-0 text-sm font-medium">{sessionWorkoutNames(session).join(' · ')}</span><span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{plannedMinutes(session)>0?formatDuration(plannedMinutes(session)):'—'}<ChevronRight className="size-3.5"/></span></Button>)}</div>:<p className="py-3 text-sm text-muted-foreground">Nothing planned.</p>}
-   </TabsContent>)}
-  </Tabs>
+  </div>
+  <div className="mt-3 border-t pt-2" aria-label="Selected day" role="region">
+   <div className="flex items-center justify-between gap-2">
+    <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}{selectedTotal>0&&<span className="ml-2 text-xs text-muted-foreground">{formatDuration(selectedTotal)}</span>}</span>
+    <Button variant="ghost" size="sm" onClick={()=>onPlan(selected.date)}><Plus/>Add</Button>
+   </div>
+   {selected.sessions.length?<div className="divide-y">{selected.sessions.map(session=>{
+    const minutes=plannedMinutes(session);
+    return <Button key={session.id} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onInspect(session.id)}>
+     <span className="min-w-0 break-words">{sessionWorkoutNames(session).join(' · ')}</span>
+     <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{minutes>0&&formatDuration(minutes)}<ChevronRight className="size-4"/></span>
+    </Button>;
+   })}</div>:<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
+  </div>
  </section>;
 }

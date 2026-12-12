@@ -1,4 +1,4 @@
-const groups=[['indoor:bouldering','Indoor bouldering'],['outdoor:bouldering','Outdoor bouldering'],['indoor:rope','Indoor routes'],['outdoor:sport','Outdoor sport'],['outdoor:trad','Outdoor trad']];
+const groups=[['indoor:bouldering','Gym bouldering'],['outdoor:bouldering','Outdoor bouldering'],['indoor:rope','Gym routes'],['outdoor:sport','Outdoor sport'],['outdoor:trad','Outdoor trad']];
 import {boards} from '../sessions/boards.js';
 export function gradeRank(grade,system){
  const text=String(grade||'').trim();

@@ -9,7 +9,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '.
 import {AppLabel,AppInput,AppSelect,AppAlert} from '../../components/app-ui.jsx';
 import {api} from '../../lib/api.js';
 export const climbingTypes={bouldering:'Bouldering',rope:'Rope climbing',sport:'Sport',trad:'Trad'};
-export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Indoor':'Outdoor'} · ${climbingTypes[s.climbing_type]||''}`;
+export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Gym':'Outdoor'} · ${climbingTypes[s.climbing_type]||''}`;
 export function ClimbingDetails({session,showType=true}){
  return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{session.minutes>0&&` · ${formatDuration(session.minutes)}`}</p>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="border-b pb-2 text-sm"><strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
 }
@@ -23,7 +23,7 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
   event.preventDefault();
   setBusy(true);setError('');
   try{
-   const fallback=isBoard?boards[board]:(location==='indoor'?'Indoor ':'Outdoor ')+climbingTypes[style].toLowerCase();
+   const fallback=isBoard?boards[board]:(location==='indoor'?'Gym ':'Outdoor ')+climbingTypes[style].toLowerCase();
    const saved=await api('sessions/','POST',{
     name:name.trim()||fallback,date,kind:'climbing',climbing_location:location,climbing_type:style,
     board_type:isBoard?board:'',cycle:cycleId?Number(cycleId):null,
@@ -37,7 +37,7 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
   <fieldset disabled={busy} className="space-y-3">
    <div className="form-row">
     <AppLabel>Location<AppSelect value={location} onChange={event=>{setLocation(event.target.value);setStyle('bouldering');}}>
-     <option value="indoor">Indoor</option><option value="outdoor">Outdoor</option><option value="board">Board</option>
+     <option value="indoor">Gym</option><option value="outdoor">Outdoor</option><option value="board">Board</option>
     </AppSelect></AppLabel>
     {isBoard?<AppLabel>Board type<AppSelect value={board} onChange={event=>setBoard(event.target.value)}>
      {Object.entries(boards).map(([id,label])=><option key={id} value={id}>{label}</option>)}

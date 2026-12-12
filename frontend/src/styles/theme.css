@@ -223,9 +223,9 @@
 @layer components { @container widget (max-width:360px){.dashboard-widget .pr-table th,.dashboard-widget .pr-table td{padding:.3rem}.widget-toolbar{flex-wrap:wrap}} }
 
 @layer utilities {
- .week-strip-tabs[data-slot=tabs-list]{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;height:auto;padding:0;gap:clamp(3px,1.3vw,12px);background:transparent}
- .week-strip-day[data-slot=tabs-trigger]{display:flex;flex-direction:column;gap:5px;width:100%;height:auto;min-width:0;max-width:76px;justify-self:center;padding:10px 2px 7px;border-radius:999px;background:var(--color-muted);color:var(--color-muted-foreground);border:0;box-shadow:none}
- .week-strip-day[data-state=active][data-slot=tabs-trigger]{background:#dfe9d6;color:#354c2c;box-shadow:none}
+ .week-strip-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;height:auto;padding:0;gap:clamp(3px,1.3vw,12px);background:transparent}
+ .week-strip-day[data-slot=button]{display:flex;flex-direction:column;gap:5px;width:100%;height:auto;min-width:0;max-width:76px;justify-self:center;padding:10px 2px 7px;border-radius:999px;background:var(--color-muted);color:var(--color-muted-foreground);border:0;box-shadow:none}
+ .week-strip-day[aria-pressed=true][data-slot=button]{background:#dfe9d6;color:#354c2c;box-shadow:none}
  .week-strip-weekday{font-size:clamp(10px,1.4vw,12px);font-weight:500;line-height:1.2}
  .week-strip-ring{position:relative;display:grid;place-items:center;width:100%;max-width:48px;aspect-ratio:1}
  .week-strip-ring>svg{position:absolute;inset:0;width:100%;height:100%}

@@ -34,7 +34,9 @@ export function WorkoutDetails({
           try{await onLibrarySave(result,shared);}
           catch(err){setError(err.message);setSaving(false);return;}
         }
-        onSave(result,action);
+        setSaving(true);
+        try{await onSave(result,action);}
+        catch(err){setError(err.message);setSaving(false);}
       }}>
       {editing ? <AppLabel>Exercise name<AppInput required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></AppLabel> : <><p className="eyebrow">{exercise.group}</p><h3>{exercise.name}</h3><p className="details-prescription">{prescriptionSummary(exercise)}</p></>}
       {editing?<AppLabel>Activity<AppSelect value={activity} onChange={e=>setActivity(e.target.value)}>{Object.entries(activityTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</AppSelect></AppLabel>:<p className="text-xs text-muted-foreground">{activityLabel(exercise.activity)}</p>}
@@ -46,11 +48,11 @@ export function WorkoutDetails({
         <AppLabel>Prescription notes<AppTextarea maxLength={1000} value={prescription.notes||''} onChange={e=>setPrescription(p=>({...p,notes:e.target.value}))}/></AppLabel>
       </fieldset>}
       <ExerciseInfo exercise={exercise} />
-      {editing&&<label className="flex items-center gap-2 my-3 text-sm"><Checkbox checked={shared} disabled={saving} onCheckedChange={value=>setShared(value===true)}/>Share with all users when saved to library</label>}
+      {editing&&onLibrarySave&&<label className="flex items-center gap-2 my-3 text-sm"><Checkbox checked={shared} disabled={saving} onCheckedChange={value=>setShared(value===true)}/>Share with all users when saved to library</label>}
       {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="details-actions flex-wrap">{editing ? <>
         {!library&&<AppButton type="submit" value="apply" disabled={saving||!name.trim()}>Apply changes</AppButton>}
-        <AppButton type="submit" value="library" disabled={saving||!name.trim()}>{saving?'Saving…':owned?'Save changes':copy?'Save copy':'Save to library'}</AppButton>
+        {onLibrarySave&&<AppButton type="submit" value="library" disabled={saving||!name.trim()}>{saving?'Saving…':owned?'Save changes':copy?'Save copy':'Save to library'}</AppButton>}
         {creating&&<AppButton type="submit" value="add" disabled={saving||!name.trim()}>Save & add to workout</AppButton>}
       </> : <AppButton type="button" onClick={onClose}>Close</AppButton>}</div>
     </form>
