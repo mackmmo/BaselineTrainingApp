@@ -22,7 +22,7 @@ export function ClimbingDetails({session,showType=true,onToggle,busy}){
  {r.check&&<small className="float-right tabular-nums text-muted-foreground">{formatTimer(times[i])} elapsed</small>}
  <strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></div></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{showType&&session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
 }
-export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
+export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false,onBusy}){
  const [hours,setHours]=useState(0),[minutes,setMinutes]=useState(0);
  const [location,setLocation]=useState('indoor'),[style,setStyle]=useState('bouldering');
  const [board,setBoard]=useState('moon'),[name,setName]=useState('');
@@ -30,7 +30,8 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
  const isBoard=location==='board';
  async function submit(event){
   event.preventDefault();
-  setBusy(true);setError('');
+  if(busy)return;
+  setBusy(true);onBusy?.(true);setError('');
   try{
    const fallback=isBoard?boards[board]:(location==='indoor'?'Gym ':'Outdoor ')+climbingTypes[style].toLowerCase();
    const saved=await api('sessions/','POST',{
@@ -39,7 +40,7 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
     ...(immediate?{start_now:true}:{minutes:Number(hours)*60+Number(minutes)})
    });
    await onSaved(saved);
-  }catch(err){setError(err.message);}finally{setBusy(false);}
+  }catch(err){setError(err.message);}finally{setBusy(false);onBusy?.(false);}
  }
  return <form className="climb-form space-y-3" onSubmit={submit}>
   {error&&<AppAlert>{error}</AppAlert>}
@@ -67,14 +68,6 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
 function focusHeading(event){
  event.preventDefault();
  event.currentTarget.querySelector('h2')?.focus({preventScroll:true});
-}
-export function UnplannedClimb({date,onSaved,onClose}){
- return <Dialog open onOpenChange={open=>{if(!open)onClose();}}>
-  <DialogContent onOpenAutoFocus={focusHeading} className="climb-form" aria-describedby={undefined}>
-   <DialogHeader><DialogTitle tabIndex={-1}>Unplanned Climbing Session</DialogTitle></DialogHeader>
-   <ClimbingPlanForm immediate date={date} onSaved={onSaved}/>
-  </DialogContent>
- </Dialog>;
 }
 export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDelete,mode}) {
  const finish=mode==='finish',append=mode==='add';

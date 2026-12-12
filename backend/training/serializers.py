@@ -205,8 +205,8 @@ class SessionSerializer(serializers.ModelSerializer):
         return value
     def validate(self, attrs):
         kind = attrs.get('kind', getattr(self.instance,'kind','training'))
-        if 'start_now' in attrs and (self.instance or kind != 'climbing'):
-            raise serializers.ValidationError('Start now is only available for new climbing sessions.')
+        if 'start_now' in attrs and self.instance:
+            raise serializers.ValidationError('Start now is only available for new sessions.')
         if kind != 'climbing':
             attrs.pop('minutes', None)  # Training duration is derived from workout snapshots.
         if self.instance and kind != self.instance.kind:
@@ -301,14 +301,17 @@ class GoalSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'date', 'performance_start', 'performance_end']
 
     def validate(self, attrs):
-        start = attrs.get('performance_start', getattr(self.instance, 'performance_start', None))
+        date = attrs.get('date', getattr(self.instance, 'date', None))
         end = attrs.get('performance_end', getattr(self.instance, 'performance_end', None))
-        if bool(start) != bool(end) or (start and start > end):
-            raise serializers.ValidationError('Provide both performance dates in chronological order.')
+        if end is None and attrs.get('performance_start'):
+            raise serializers.ValidationError('Provide a performance period end date.')
+        if end and end < date:
+            raise serializers.ValidationError('The performance period cannot end before the goal date.')
+        attrs['performance_start'] = date if end else None
         return attrs
 
 
-class TrainingGoalSerializer(serializers.ModelSerializer):
+class TrainingGoalSerializer(GoalSerializer):
     class Meta:
         model = TrainingGoal
         fields = ["name", "date"]

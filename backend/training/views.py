@@ -88,32 +88,34 @@ class SessionViewSet(OwnedViewSet):
     queryset = Session.objects.all()
     serializer_class = SessionSerializer
     def perform_create(self, serializer):
+        start = serializer.validated_data.pop('start_now', False)
+        state = dict(status='in_progress' if start else 'planned', unplanned=start,
+                     timer={}, actual_minutes=None, effort=None)
+        if start:
+            from django.utils import timezone
+            now = int(timezone.now().timestamp()*1000)
+            state['timer'] = dict(elapsed_ms=0, started_at=now, running_since=now, stopped_at=None, updated_at=now)
         if serializer.validated_data.get('kind') == 'climbing':
             if self.request.data.get('workout_id') is not None:
                 raise ApiValidationError('Climbing sessions do not use a workout template.')
             location=serializer.validated_data['climbing_location']
             style=serializer.validated_data['climbing_type']
-            start = serializer.validated_data.pop('start_now', False)
-            timer = {}
-            if start:
-                from django.utils import timezone
-                now = int(timezone.now().timestamp()*1000)
-                timer = dict(elapsed_ms=0, started_at=now, running_since=now, stopped_at=None, updated_at=now)
             location_label = 'Gym' if location == 'indoor' else location.title()
             name = serializer.validated_data.get('name') or f'{location_label} {style}'
-            serializer.save(user=self.request.user, name=name, category='Climbing', unplanned=start,
+            serializer.save(user=self.request.user, name=name, category='Climbing',
                             minutes=serializer.validated_data.get('minutes',0), exercises=[], results=[],
-                            status='in_progress' if start else 'planned', timer=timer,
-                            actual_minutes=None, effort=None, climbs=[])
+                            climbs=[], **state)
             return
         workout_id = self.request.data.get('workout_id')
         if not isinstance(workout_id,int):
             raise ApiValidationError('Select a workout.')
         workout = get_object_or_404(Workout,pk=workout_id,user=self.request.user)
+        if start and not workout.exercises:
+            raise ApiValidationError('Choose a workout with exercises.')
         from django.db import transaction
         from .session_structure import snapshot, project
         with transaction.atomic():
-            session = serializer.save(user=self.request.user,name=workout.name,category=workout.category,minutes=workout.minutes,exercises=workout.exercises,results=[],status='planned',actual_minutes=None,effort=None)
+            session = serializer.save(user=self.request.user,name=workout.name,category=workout.category,minutes=workout.minutes,exercises=workout.exercises,results=[],**state)
             block = snapshot(session, workout)
             project(session, [block])
 

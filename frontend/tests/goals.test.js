@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import {goalMarkers,goalsOn} from '../src/features/calendar/goals.js';
 import {overviewMonths} from '../src/features/calendar/cycleOverview.js';
 
-test('a goal has one target and an independent inclusive performance range',()=>{
+test('the goal date shows both the target and the first day of performance',()=>{
+ const goal={id:1,name:'Trip',date:'2027-01-08',performance_start:'2027-01-08',performance_end:'2027-01-10'};
+ assert.deepEqual(goalsOn([goal],'2027-01-07'),[]);
+ assert.deepEqual(goalsOn([goal],goal.date),[goal]);
+ assert.deepEqual(goalsOn([goal],goal.performance_end),[goal]);
+ assert.deepEqual(goalMarkers([goal]).map(m=>m.start),[goal.date,goal.date]);
+});
+
+test('legacy goals retain their independent inclusive performance range until edited',()=>{
  const goal={id:2,name:'Trip',date:'2027-01-08',performance_start:'2026-12-24',performance_end:'2027-01-03'};
  const goals=[goal,{id:3,date:'2027-01-08'}];
  for(const date of ['2026-12-24','2027-01-01','2027-01-03'])assert.deepEqual(goalsOn(goals,date),[goal]);

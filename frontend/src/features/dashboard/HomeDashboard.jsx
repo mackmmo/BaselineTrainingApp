@@ -1,3 +1,4 @@
+import {Plus} from 'lucide-react';
 import {GoalWidget} from '../calendar/Goals.jsx';
 import {ClimbingRecords} from './ClimbingRecords.jsx';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
@@ -14,7 +15,7 @@ import {History} from './History.jsx';
 import { SessionInspect } from '../sessions/SessionInspect.jsx';
 import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData.js';
 import { api } from '../../lib/api.js';
-import { nextSession, forcePRs, sessionActivityTitle } from './homeData.js';
+import { nextSession, futurePlan, forcePRs, sessionActivityTitle } from './homeData.js';
 export function HomeDashboard({
   sessions,goals,onGoal,
   assessments,
@@ -45,8 +46,9 @@ export function HomeDashboard({
     setInspection(id==null?null:{id,workoutId,editing});
   }
   const inspected = sessions.find(s => s.id === inspection?.id);
-  const next = nextSession(sessions),
-    completed = sessions.filter(s => s.status === 'completed');
+  const next=nextSession(sessions);
+  const upcoming=futurePlan(next,today);
+  const doneToday=(!next||next.date>today)&&sessions.some(s=>s.status==='completed'&&s.date===today);
   const [error,setError]=useState(''),[prId,setPrId]=useState('');
   const prs = forcePRs(assessments),
     pr = prs.find(x => x.id === prId) || prs[0];
@@ -57,9 +59,9 @@ export function HomeDashboard({
     next: <AppCard className="panel home-next" as="section">
  <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))setInspectId(next.id);}}>
  <div className="flex flex-wrap items-center justify-between gap-x-2">
-  <p className="eyebrow">Next Session</p>
-  <Button size="sm" variant="link" className="px-0 text-xs" disabled={busy} onClick={onUnplanned}>Unplanned Climbing Session</Button>
- </div>{next ? <><div className="home-card-line"><div><h2>{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
+  <p className="eyebrow">{doneToday?'Today complete':upcoming?'Upcoming':'Next Session'}</p>
+  <Button size="sm" variant="link" className="px-0 text-xs" disabled={busy} onClick={onUnplanned}>Unplanned session <Plus aria-hidden="true"/></Button>
+ </div>{next ? <><div className="home-card-line"><div><h2>{doneToday?'Next · ':''}{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button>{!upcoming&&<AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton>}</div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
  <WeekSchedule goals={goals} onGoal={onGoal} sessions={sessions} today={today} busy={busy} onInspect={setInspectId} onPlan={onCalendar}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,

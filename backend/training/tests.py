@@ -246,7 +246,11 @@ class TrainingGoalTests(TestCase):
         self.assertEqual(client.post('/api/goals/',payload,format='json').status_code,400)
         payload['performance_end']='2027-01-06'
         saved=client.post('/api/goals/',payload,format='json').data
+        self.assertEqual(saved['performance_start'], saved['date'])
         url=f"/api/goals/{saved['id']}/"
+        moved = client.patch(url, {'date':'2027-01-06'}, format='json')
+        self.assertEqual(moved.data['performance_start'], '2027-01-06')
+        self.assertEqual(client.patch(url, {'date':'2027-01-07'}, format='json').status_code, 400)
         self.assertEqual(client.patch(url,{'performance_end':'2026-12-20'},format='json').status_code,400)
         self.assertEqual(client.patch(url,{'performance_start':None,'performance_end':None},format='json').status_code,200)
         self.assertIsNone(client.get(url).data['performance_end'])

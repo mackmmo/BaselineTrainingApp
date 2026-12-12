@@ -1,3 +1,4 @@
+import {futurePlan} from '../dashboard/homeData.js';
 import {sessionDuration} from '../../lib/duration.js';
 import {AppButton,Disclosure} from '../../components/app-ui.jsx';
 import React,{useState} from 'react';
@@ -8,7 +9,7 @@ import { dayActivities, moveItem } from './dayOrder.js';
 export function DayActivities({
   sessions,hasGoals,
   assessments,
-  date,
+  date,today,
   cycleId,
   busy,
   onBegin,
@@ -44,7 +45,7 @@ export function DayActivities({
       <strong className="max-w-full break-words">{s.kind==='climbing'?s.name:s.workouts?.filter(w=>!w.dropped).map(w=>w.name).join(' · ')||s.name}</strong>
       <small className="font-normal text-muted-foreground">{sessionDuration(s)}{s.kind!=='climbing'&&' · '+s.exercises.length+' exercises'}{s.status==='completed'&&' · Completed'}</small>
      </AppButton>
-     <AppButton disabled={busy||s.kind!=='climbing'&&s.status==='planned'&&!s.exercises.length} onClick={()=>onBegin(s)}>{s.status==='completed'?'Results':s.status==='in_progress'?'Resume':'Begin'}</AppButton>
+     {!futurePlan(s,today)&&<AppButton disabled={busy||s.kind!=='climbing'&&s.status==='planned'&&!s.exercises.length} onClick={()=>onBegin(s)}>{s.status==='completed'?'Results':s.status==='in_progress'?'Resume':'Begin'}</AppButton>}
     </>:<div className="min-w-0 flex-1">
       <Disclosure className="day-assessment-details"><summary>{protocols[s.protocol]} · {measurements[s.measurement] || 'Custom'}</summary>
         <p>{s.edge_mm} mm · {s.grip} · {hands[s.hand]}{s.duration_seconds ? ` · ${s.duration_seconds}s` : ''}</p>

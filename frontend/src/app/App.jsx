@@ -2,12 +2,12 @@ import {GoalDialog,DayGoals} from '../features/calendar/Goals.jsx';
 import {goalsOn} from '../features/calendar/goals.js';
 import {ScheduleMenu} from '../features/calendar/ScheduleMenu.jsx';
 import {finishClimbing,stamp,toggleExercise} from '../features/sessions/checklist.js';
-import {sessionActivityTitle} from '../features/dashboard/homeData.js';
+import {sessionActivityTitle,futurePlan} from '../features/dashboard/homeData.js';
 import {Profile} from '../features/profile/Profile.jsx';
 import {HomeCheckIn} from '../features/health/HomeCheckIn.jsx';
-import {DayPlanner} from '../features/calendar/DayPlanner.jsx';
+import {DayPlanner,UnplannedSession} from '../features/calendar/DayPlanner.jsx';
 import {HealthCheck,HealthCheckPrompt} from '../features/health/HealthCheck.jsx';
-import {UnplannedClimb,ClimbingCompletion,ClimbingDetails,climbingLabel} from '../features/sessions/ClimbingSession.jsx';
+import {ClimbingCompletion,ClimbingDetails,climbingLabel} from '../features/sessions/ClimbingSession.jsx';
 import {AppNavigation} from './AppNavigation.jsx';
 import {inCycle} from '../features/dashboard/dashboardData.js';
 
@@ -31,13 +31,31 @@ import { TrainingCalendar } from '../features/calendar/TrainingCalendar.jsx';
 import { BlockManager } from '../features/calendar/BlockManager.jsx';
 import { blocksOnDate, blockColor } from '../features/calendar/calendarBlocks.js';
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const today = dateKey(new Date());
+
 const longDate = k => new Date(k + 'T12:00:00').toLocaleDateString(undefined, {
   weekday: 'long',
   month: 'long',
   day: 'numeric'
 });
 export default function App() {
+  const [today,setToday]=useState(()=>dateKey(new Date()));
+  useEffect(()=>{
+    let wake;
+    function updateDay(){
+      const now=new Date();
+      setToday(dateKey(now));
+      clearTimeout(wake);
+      wake=setTimeout(updateDay,new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now);
+    }
+    updateDay();
+    window.addEventListener('focus',updateDay);
+    document.addEventListener('visibilitychange',updateDay);
+    return ()=>{
+      clearTimeout(wake);
+      window.removeEventListener('focus',updateDay);
+      document.removeEventListener('visibilitychange',updateDay);
+    };
+  },[]);
   const [pendingCheckIn,setPendingCheckIn]=useState(null);
   const [climbingComplete,setClimbingComplete]=useState(false);
   const [unplanned,setUnplanned]=useState(false);
@@ -46,6 +64,7 @@ export default function App() {
     setPage(origin);setError('');setClimbingComplete(false);
   }
   function openUnplanned(saved){
+    setUndoable(false);
     setOrigin('overview');
     setUnplanned(false);
     setSessions(items=>[...items,saved]);
@@ -181,8 +200,9 @@ export default function App() {
 
   async function begin(s,checkInDone=false) {
     await run(async () => {
+      const date=dateKey(new Date());
+      if(futurePlan(s,date))throw new Error('This session is scheduled for '+s.date+'. Move it to today to begin.');
       if(!checkInDone&&s.status==='planned'&&s.kind!=='climbing'){
-        const now=new Date(),date=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
         const check=await api(`sessions/${s.id}/check-in/?date=${date}`);
         if(check.due){setPendingCheckIn({session:s,...check});return;}
       }
@@ -218,7 +238,7 @@ export default function App() {
     });
   }
   async function abortSession(session) {
-    if(busy||!(await confirmAction(session.unplanned?'Cancel this unplanned climb? Its time and logged climbs will be removed.':'Abort this session? It will return to planned on the same day. Its recorded time and exercise results will be cleared.')))return;
+    if(busy||!(await confirmAction(session.unplanned?'Cancel this unplanned session? Its time and logged results will be removed.':'Abort this session? It will return to planned on the same day. Its recorded time and exercise results will be cleared.')))return;
     await run(async()=>{
       const saved=await api(`sessions/${session.id}/abort/`,'POST',{});
       if(saved){
@@ -404,7 +424,7 @@ export default function App() {
  <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Plan session</AppButton>
  <AppButton onClick={()=>setGoalDraft({date:selected})}>Add goal</AppButton></div>
  <DayGoals goals={sortedGoals} date={selected} onEdit={setGoalDraft}/>
- <DayActivities hasGoals={goalsOn(goals,selected).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+ <DayActivities today={today} hasGoals={goalsOn(goals,selected).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
                     if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();
@@ -447,7 +467,7 @@ export default function App() {
   {page==='health'&&<HealthCheck/>}
   {page==='profile'&&<Profile/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedClimb date={dateKey(new Date())} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
   {goalDraft&&<GoalDialog goal={goalDraft} onClose={()=>setGoalDraft(null)} onSaved={saveGoal}/>}
   {assessmentDraft && <AssessmentDialog record={assessmentDraft} cycles={cycles} cycleId={cycleId} onClose={() => setAssessmentDraft(null)} onChanged={refresh} />}
   </main></div>;

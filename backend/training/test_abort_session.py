@@ -1,9 +1,32 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
 from rest_framework.test import APIClient
-from .models import Session,SessionWorkout
+from .models import Session,SessionWorkout,Workout
 
 class AbortSessionTests(TestCase):
+    def test_unplanned_workout_starts_with_checklist_and_aborts_without_changing_plan(self):
+        user = User.objects.create_user('immediate')
+        client = APIClient()
+        client.force_authenticate(user)
+        workout = Workout.objects.create(user=user,name='Pulls',category='Strength',minutes=25,
+            exercises=[dict(name='Pulls',target='3 sets')])
+        plan = client.post('/api/sessions/',dict(workout_id=workout.id,date='2026-12-13'),format='json').data
+        payload = dict(workout_id=workout.id,date='2026-12-12',start_now=True)
+        response = client.post('/api/sessions/',payload,format='json')
+        self.assertEqual(response.status_code,201,response.data)
+        live = response.data
+        self.assertTrue(live['unplanned'])
+        self.assertEqual(live['status'],'in_progress')
+        self.assertTrue(live['timer']['running_since'])
+        self.assertEqual(live['results'],[dict(done=False,actual='')])
+        self.assertTrue(live['exercises'][0]['id'])
+        self.assertEqual(client.post(f"/api/sessions/{live['id']}/abort/").status_code,204)
+        self.assertEqual(Session.objects.get().pk,plan['id'])
+        self.assertEqual(Session.objects.get().status,'planned')
+        self.assertTrue(Workout.objects.filter(pk=workout.id).exists())
+        client.force_authenticate(User.objects.create_user('other-immediate'))
+        self.assertEqual(client.post('/api/sessions/',payload,format='json').status_code,404)
+
     def test_abort_resets_progress_and_preserves_plan(self):
         user=User.objects.create_user('abort-owner')
         client=APIClient();client.force_authenticate(user)

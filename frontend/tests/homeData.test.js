@@ -38,3 +38,17 @@ test('home prioritizes the active session and returns an aborted session to next
  assert.equal(nextSession([tomorrow,{...current,status:'planned'}]).id,1);
  assert.equal(nextSession([tomorrow,{...current,status:'completed'}]).id,2);
 });
+
+import {futurePlan} from '../src/features/dashboard/homeData.js';
+test('future sessions are preview-only after today finishes and unlock on the local date',()=>{
+ const today='2026-12-31',done={id:1,status:'completed',date:today};
+ for(const kind of ['training','climbing']){
+  const future={id:2,status:'planned',date:'2027-01-01',kind};
+  assert.equal(futurePlan(nextSession([done,future]),today),true);
+  assert.equal(futurePlan(future,'2027-01-01'),false);
+  const second={...future,id:3,date:today};
+  assert.equal(nextSession([done,future,second]),second);
+  assert.equal(futurePlan(second,today),false);
+  assert.equal(futurePlan({...future,status:'completed'},today),false);
+ }
+});

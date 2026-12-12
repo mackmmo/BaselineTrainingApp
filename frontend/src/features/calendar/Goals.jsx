@@ -12,7 +12,6 @@ import {goalDate,goalsOn} from './goals.js';
 export function GoalDialog({goal,onClose,onSaved}){
  const [period,setPeriod]=useState(!!goal.performance_start);
  const [date,setDate]=useState(goal.date);
- const [start,setStart]=useState(goal.performance_start||'');
  const [end,setEnd]=useState(goal.performance_end||'');
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  async function save(data){
@@ -30,15 +29,12 @@ export function GoalDialog({goal,onClose,onSaved}){
     event.preventDefault();
     const name=new FormData(event.currentTarget).get('name').trim();
     if(!name){setError('Enter a goal name.');return;}
-    save({name,date,performance_start:period?start:null,performance_end:period?end:null});
+    save({name,date,performance_start:period?date:null,performance_end:period?end:null});
    }}>
     <AppLabel>Goal<AppInput defaultValue={goal.name||''} name="name" required maxLength={120}/></AppLabel>
-    <AppLabel>Goal date<AppInput type="date" required value={date} onChange={e=>setDate(e.target.value)}/></AppLabel>
+    <AppLabel>{period?'Goal date (period start)':'Goal date'}<AppInput type="date" required value={date} onChange={e=>setDate(e.target.value)}/></AppLabel>
     <label className="flex items-center gap-2 text-sm font-medium"><Switch checked={period} onCheckedChange={setPeriod}/>Performance period</label>
-    {period&&<div className="grid gap-3 min-[440px]:grid-cols-2">
-     <AppLabel>Start<AppInput type="date" required value={start} onChange={e=>setStart(e.target.value)}/></AppLabel>
-     <AppLabel>End<AppInput type="date" required min={start||undefined} value={end} onChange={e=>setEnd(e.target.value)}/></AppLabel>
-    </div>}
+    {period&&<AppLabel>Period end<AppInput type="date" required min={date||undefined} value={end} onChange={e=>setEnd(e.target.value)}/></AppLabel>}
     {error&&<AppAlert>{error}</AppAlert>}
     <div className="flex flex-wrap justify-end gap-2">
      {goal.id&&<Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={busy} onClick={()=>save(null)}>Delete</Button>}
