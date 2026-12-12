@@ -1,3 +1,5 @@
+import {Flag} from 'lucide-react';
+import {goalsOn} from './goals.js';
 import {CycleOverview} from './CycleOverview.jsx';
 import {Segments} from '../dashboard/Segments.jsx';
 import React, { useMemo, useContext, createContext } from 'react';
@@ -16,17 +18,21 @@ function TrainingDay({
   const {
       sessions,
       assessments,
-      cycles
+      cycles,goals
     } = useContext(CalendarData),
     key = keyOf(day.date);
+  const milestones=goalsOn(goals,key);
+  const targets=milestones.filter(g=>g.date===key);
+  const periods=milestones.filter(g=>g.performance_start<=key&&key<=g.performance_end);
   const items = dayActivities(sessions, assessments, key),
     blocks = blocksOnDate(cycles, key);
-  return <CalendarDayButton day={day} modifiers={modifiers} {...props} className="training-day min-w-0 aspect-auto h-20 md:h-24 items-stretch justify-start gap-1 p-1 [&>span]:text-xs [&>span]:opacity-100" title={items.map(x => x.kind === 'assessment' ? `Assessment: ${protocols[x.record.protocol]}` : x.record.name).join(' · ')}>
-  <span className="training-day-number">{day.date.getDate()}</span>
+  return <CalendarDayButton day={day} modifiers={modifiers} {...props} className="training-day min-w-0 aspect-auto h-20 md:h-24 items-stretch justify-start gap-1 p-1 [&>span]:text-xs [&>span]:opacity-100" aria-label={[props['aria-label'],...targets.map(g=>'Goal '+g.name),...periods.map(g=>'Performance '+g.name)].filter(Boolean).join(', ')} title={[...targets.map(g=>'Goal · '+g.name),...periods.map(g=>'Performance · '+g.name),...items.map(x => x.kind === 'assessment' ? `Assessment: ${protocols[x.record.protocol]}` : x.record.name)].join(' · ')}>
+  <span className="training-day-number flex items-center justify-between">{day.date.getDate()}{!!targets.length&&<Flag aria-hidden="true" className="size-3 fill-amber-400 text-amber-700"/>}</span>
+  {!!periods.length&&<span aria-hidden="true" className="block h-1 w-full shrink-0 rounded-sm bg-violet-600"/>}
   {blocks.slice(0, 2).map(b => <span key={b.id} className="training-day-cycle" style={{
       background: blockColor(b)
     }} title={b.name} />)}
-  <span className="training-day-events">{items.slice(0, 3).map(item => <span key={item.key} className="training-day-event">{item.kind === 'assessment' ? `Test: ${protocols[item.record.protocol]}` : item.record.name}</span>)}{items.length > 3 && <span className="training-day-event">+{items.length - 3} more</span>}</span>
+  <span className="training-day-events">{!!targets.length&&<span className="training-day-event font-semibold">{targets[0].name}{targets.length>1?` +${targets.length-1}`:''}</span>}{items.slice(0, targets.length?2:3).map(item => <span key={item.key} className="training-day-event">{item.kind === 'assessment' ? `Test: ${protocols[item.record.protocol]}` : item.record.name}</span>)}{items.length > (targets.length?2:3) && <span className="training-day-event">+{items.length - (targets.length?2:3)} more</span>}</span>
  </CalendarDayButton>;
 }
 export function TrainingCalendar({
@@ -36,7 +42,7 @@ export function TrainingCalendar({
   onPick,
   sessions,
   assessments,
-  cycles,
+  cycles,goals,onGoal,
   calendarTab,
   view,setView,onOpenMonth,
   cycleRange,
@@ -45,8 +51,8 @@ export function TrainingCalendar({
   const value = useMemo(() => ({
     sessions,
     assessments,
-    cycles
-  }), [sessions, assessments, cycles]);
+    cycles,goals
+  }), [sessions, assessments, cycles,goals]);
   const range = calendarTab === 'cycles' && cycleRange ? {
     from: new Date(cycleRange.start + 'T12:00:00'),
     to: new Date(cycleRange.end + 'T12:00:00')
@@ -60,7 +66,7 @@ export function TrainingCalendar({
        <Segments label="Calendar view" options={{month:'Month',quarter:'3 months',year:'Year'}} value={view} onChange={setView}/>
       </div>
     </div>
- {view!=='month'?<CycleOverview view={view} month={month} setMonth={setMonth} onOpen={onOpenMonth} cycles={cycles}/>:<>
+ {view!=='month'?<CycleOverview goals={goals} onGoal={onGoal} view={view} month={month} setMonth={setMonth} onOpen={onOpenMonth} cycles={cycles}/>:<>
  {calendarTab==='cycles'&&<p role="status" className="text-sm mb-2 min-[701px]:hidden">{rangeAnchor?'Select the cycle end date.':'Select the cycle start date.'}</p>}
  <CalendarData.Provider value={value}><Calendar mode={range ? 'range' : 'single'} selected={range || (selected ? new Date(selected + 'T12:00:00') : undefined)} month={month} onMonthChange={setMonth} onDayClick={date => onPick(keyOf(date))} weekStartsOn={1} components={{
         DayButton: TrainingDay

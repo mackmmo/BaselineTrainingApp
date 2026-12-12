@@ -6,7 +6,7 @@ import {Input} from './ui/input.jsx';
 import {Textarea} from './ui/textarea.jsx';
 import {NativeSelect} from './ui/native-select.jsx';
 import {Label} from './ui/label.jsx';
-import {Checkbox} from './ui/checkbox.jsx';
+import {Switch} from './ui/switch.jsx';
 import {Card} from './ui/card.jsx';
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from './ui/collapsible.jsx';
 import {Alert,AlertDescription} from './ui/alert.jsx';
@@ -20,7 +20,7 @@ export function AppButton({className='',variant,size,...props}){
  return <Button variant={chosen} size={size||'sm'} className={cn(className,'min-h-8',ghost&&'border-0',/handle|inspect|trash/.test(className)&&'size-8 min-h-8 p-0',className.includes('danger')&&'text-destructive',/brand|chip-name|block-list-item|exercise-chip/.test(className)&&'h-auto whitespace-normal',className.includes('current')&&'bg-accent text-accent-foreground')} {...props}/>;
 }
 export function AppInput({type,className,onChange,...props}){
- if(type==='checkbox')return <Checkbox className={className} {...props} onCheckedChange={checked=>onChange?.({target:{checked:checked===true}})}/>;
+ if(type==='checkbox')return <Switch className={className} {...props} onCheckedChange={checked=>onChange?.({target:{checked:checked===true}})}/>;
  return <Input type={type} className={cn('h-8 min-h-8 text-sm',className)} onChange={onChange} {...props}/>;
 }
 export function AppTextarea({className,...props}){return <Textarea className={cn('min-h-20 text-sm',className)} {...props}/>;}

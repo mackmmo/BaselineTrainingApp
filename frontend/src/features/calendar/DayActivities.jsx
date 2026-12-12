@@ -6,7 +6,7 @@ import { DragHandle } from '../../components/DragHandle.jsx';
 import { protocols, hands, measurements, assessmentResult } from '../assessments/Assessments.jsx';
 import { dayActivities, moveItem } from './dayOrder.js';
 export function DayActivities({
-  sessions,
+  sessions,hasGoals,
   assessments,
   date,
   cycleId,
@@ -32,7 +32,7 @@ export function DayActivities({
     let cursor = 0;
     onReorder(all.map(x => visible.includes(x) ? reordered[cursor++].key : x.key));
   }
-  if(!visible.length)return <p className="py-4 text-sm text-muted-foreground">Nothing scheduled.</p>;
+  if(!visible.length)return hasGoals?null:<p className="py-4 text-sm text-muted-foreground">Nothing scheduled.</p>;
   return <div className="divide-y" data-sort-list>{inspected&&<SessionInspect onEditSession={onEditSession} onDeleteSession={onDelete} onBegin={onBegin} session={inspected} onClose={()=>setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>}{visible.map(({
       record: s,
       kind,

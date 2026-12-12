@@ -3,7 +3,7 @@ import {chartLabels,metrics,groups,intervals,hands} from './chartLabels.js';
 import React from 'react';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '../../components/ui/dialog.jsx';
 import {Button} from '../../components/ui/button.jsx';
-import {Checkbox} from '../../components/ui/checkbox.jsx';
+import {Switch} from '../../components/ui/switch.jsx';
 import {AppLabel,AppInput,AppSelect,AppAlert} from '../../components/app-ui.jsx';
 import {dashboardPeriods,dashboardSections} from './dashboardData.js';
 import {activityGroups,climbingActivities,recordFields} from './climbingRecords.js';
@@ -22,10 +22,10 @@ function Select({label,value,options,onChange}){
   {Object.entries(options).map(([id,text])=><option key={id} value={id}>{text}</option>)}
  </AppSelect></AppLabel>;
 }
-function Checks({options,selected,onChange}){
- return <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+function Options({options,selected,onChange}){
+ return <div className="grid min-[420px]:grid-cols-2 gap-x-3 gap-y-1">
   {Object.entries(options).map(([key,text])=><label key={key} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
-   <Checkbox checked={selected.includes(key)} onCheckedChange={checked=>onChange(checked?[...selected,key]:selected.filter(item=>item!==key))}/>{text}
+   <Switch checked={selected.includes(key)} onCheckedChange={checked=>onChange(checked?[...selected,key]:selected.filter(item=>item!==key))}/>{text}
   </label>)}
  </div>;
 }
@@ -38,7 +38,7 @@ function Activities({selected,onChange}){
   </div>
   {Object.entries(activityGroups).map(([name,options])=><fieldset key={name} className="mt-2 min-w-0">
    <legend className="text-xs font-semibold text-muted-foreground">{name}</legend>
-   <Checks options={options} selected={selected} onChange={onChange}/>
+   <Options options={options} selected={selected} onChange={onChange}/>
   </fieldset>)}
   {!selected.length&&<p className="text-xs text-destructive">Select at least one activity.</p>}
  </div>;
@@ -76,7 +76,7 @@ export function WidgetSettings({widget,chart,draft,setDraft,period,patchPeriod,w
    <div className="min-h-0 divide-y overflow-y-auto px-5">
     {prs&&<>
      <Section title="Climbing PRs · columns">
-      <Checks options={recordFields} selected={fields} onChange={prFields=>update({prFields})}/>
+      <Options options={recordFields} selected={fields} onChange={prFields=>update({prFields})}/>
       {!fields.length&&<p className="text-xs text-destructive">Select at least one column.</p>}
      </Section>
      <Section title="Climbing activities · rows">

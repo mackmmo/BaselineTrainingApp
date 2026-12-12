@@ -8,8 +8,8 @@ export function ScheduleMenu({onChoose}){
  return <Popover open={open} onOpenChange={setOpen}>
   <PopoverTrigger asChild><Button size="sm">Schedule <Plus aria-hidden="true"/></Button></PopoverTrigger>
   <PopoverContent align="end" className="w-48 p-1" aria-label="Schedule">
-   {['Plan session','Cycle planner'].map((label,i)=>
-    <Button key={label} variant="ghost" className="w-full justify-start" onClick={()=>{setOpen(false);onChoose(i?'cycles':'day');}}>{label}</Button>)}
+   {Object.entries({day:'Plan session',goal:'Add goal',cycles:'Cycle planner'}).map(([key,label])=>
+    <Button key={label} variant="ghost" className="w-full justify-start" onClick={()=>{setOpen(false);onChoose(key);}}>{label}</Button>)}
   </PopoverContent>
  </Popover>;
 }

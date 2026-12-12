@@ -32,6 +32,7 @@
  .panel h2{margin-bottom:.75rem}.home-week dd{font-size:1.65rem}.home-week dt{font-size:.75rem}.home-week{margin:.75rem 0 0}
  .home-dashboard .panel{padding:1rem}.workout-card,.exercise{margin:.75rem 0;padding:1rem}
  [data-slot=native-select-wrapper]{width:100%}[data-slot=native-select]{background-image:none}
+ label:has(>[data-slot=switch]){display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;min-height:2.25rem;margin-bottom:0;gap:.6rem}
  [data-slot=checkbox]{min-height:16px;width:16px;padding:0;flex-shrink:0}
  [data-slot=dialog-content]{max-height:90dvh;overflow:auto}.assessment-form-only .panel{border:0;padding:0;box-shadow:none}
  .ui-disclosure>.ui-disclosure-trigger{justify-content:flex-start;max-width:100%;white-space:normal;text-align:left}

@@ -15,10 +15,11 @@ test('schedule prioritizes logged minutes, then timer, then a marked estimate',(
 test('history filters reflect completed records and edits',()=>{
  const board={status:'completed',kind:'climbing',name:'Board',actual_minutes:72,effort:7,climbs:[{name:'Line',grade:'V4'}]};
  const sessions=[board,{status:'completed',name:'Training',workouts:[{name:'Pulls',results:[{done:true},{done:false}],exercises:[{name:'A'},{name:'B'}]},{name:'Skipped',dropped:true}]},{status:'planned'}];
- assert.equal(historyEntries(sessions).length,5);
+ assert.equal(historyEntries(sessions).length,4);
  assert.deepEqual(historyEntries(sessions,'exercises').map(x=>x.title),['A']);
  assert.deepEqual(historyEntries(sessions,'workouts').map(x=>x.title),['Pulls']);
- assert.equal(historyEntries(sessions,'sessions')[0].detail,'1h 12m · RPE 7');
+ assert.ok(historyEntries(sessions).every(row=>row.kind!=='sessions'));
+ assert.equal(historyEntries(sessions)[0].detail,'1h 12m · RPE 7');
  board.effort=9;
  assert.match(historyEntries(sessions)[0].detail,/RPE 9/);
 });

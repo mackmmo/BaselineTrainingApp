@@ -1,3 +1,4 @@
+import {GoalWidget} from '../calendar/Goals.jsx';
 import {ClimbingRecords} from './ClimbingRecords.jsx';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
 import {WeekSchedule} from './WeekSchedule.jsx';
@@ -7,15 +8,15 @@ import {Button} from '../../components/ui/button.jsx';
 import {Separator} from '../../components/ui/separator.jsx';
 import {DashboardGrid} from './DashboardGrid.jsx';
 import {AppAlert} from '../../components/app-ui.jsx';
-import {AppCard,AppButton,AppLabel,AppSelect,AppInput,Table,TableHeader,TableRow,TableHead,TableBody,TableCell} from '../../components/app-ui.jsx';
+import {AppCard,AppButton,AppLabel,AppSelect,Table,TableHeader,TableRow,TableHead,TableBody,TableCell} from '../../components/app-ui.jsx';
 import React, { useEffect, useState } from 'react';
 import {History} from './History.jsx';
 import { SessionInspect } from '../sessions/SessionInspect.jsx';
 import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData.js';
 import { api } from '../../lib/api.js';
-import { nextSession, goalDays, forcePRs, sessionActivityTitle } from './homeData.js';
+import { nextSession, forcePRs, sessionActivityTitle } from './homeData.js';
 export function HomeDashboard({
-  sessions,
+  sessions,goals,onGoal,
   assessments,
   today,
   busy,
@@ -46,23 +47,7 @@ export function HomeDashboard({
   const inspected = sessions.find(s => s.id === inspection?.id);
   const next = nextSession(sessions),
     completed = sessions.filter(s => s.status === 'completed');
-  const [goal, setGoal] = useState(null),
-    [draft, setDraft] = useState({
-      name: '',
-      date: ''
-    }),
-    [editing, setEditing] = useState(false),
-    [saving, setSaving] = useState(false),
-    [error, setError] = useState(''),
-    [prId, setPrId] = useState('');
-
-  useEffect(() => {
-    api('training-goal/').then(g => {
-      setGoal(g);
-      if (g) setDraft(g);
-    }).catch(e => setError(e.message));
-  }, []);
-  const days = goal ? goalDays(today, goal.date) : null;
+  const [error,setError]=useState(''),[prId,setPrId]=useState('');
   const prs = forcePRs(assessments),
     pr = prs.find(x => x.id === prId) || prs[0];
   const week = periodSessions(sessions, range),
@@ -76,7 +61,7 @@ export function HomeDashboard({
   <Button size="sm" variant="link" className="px-0 text-xs" disabled={busy} onClick={onUnplanned}>Unplanned Climbing Session</Button>
  </div>{next ? <><div className="home-card-line"><div><h2>{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button><AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton></div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
- <WeekSchedule sessions={sessions} today={today} busy={busy} onInspect={setInspectId} onPlan={onCalendar}/></AppCard>,
+ <WeekSchedule goals={goals} onGoal={onGoal} sessions={sessions} today={today} busy={busy} onInspect={setInspectId} onPlan={onCalendar}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
     ...Object.fromEntries(['sessions','time','rpe'].map(key=>{
       const indicatorRange=dashboardRange(settings.widgetPeriods?.[key]||settings,today);
@@ -85,29 +70,7 @@ export function HomeDashboard({
       const value=key==='sessions'?records.length:key==='time'?formatDuration(records.reduce((n,s)=>n+(s.timer?.started_at!=null?(s.timer.elapsed_ms||0)/60000:(s.actual_minutes||0)),0)):rated.length?(rated.reduce((n,s)=>n+s.effort,0)/rated.length).toFixed(1):'—';
       return [key,<AppCard className="panel indicator-card" as="section"><h2>{title}</h2><p className="indicator-value">{value}</p><p className="text-xs text-muted-foreground">{indicatorRange.label}</p></AppCard>];
     })),
-    goal: <AppCard className="panel" as="section"><div className="home-card-line"><h2>Training goal</h2>{goal && !editing && <AppButton onClick={() => setEditing(true)}>Edit</AppButton>}</div>{goal && !editing ? <><h3>{goal.name}</h3><strong className="goal-countdown">{days > 0 ? `${Math.floor(days / 7)} weeks · ${days % 7} days` : days === 0 ? 'Starts today' : 'Goal date reached'}</strong><p className="muted">{goal.date}</p></> : <form onSubmit={async e => {
-        e.preventDefault();
-        setSaving(true);
-        setError('');
-        try {
-          const saved = await api('training-goal/', 'PUT', draft);
-          setGoal(saved);
-          setEditing(false);
-        } catch (e) {
-          setError(e.message);
-        } finally {
-          setSaving(false);
-        }
-      }}><AppLabel>Goal<AppInput required maxLength={120} value={draft.name} onChange={e => setDraft({
-            ...draft,
-            name: e.target.value
-          })} /></AppLabel><AppLabel>Start date<AppInput required type="date" value={draft.date} onChange={e => setDraft({
-            ...draft,
-            date: e.target.value
-          })} /></AppLabel><AppButton disabled={saving}>Save goal</AppButton>{goal && <AppButton type="button" onClick={() => {
-          setEditing(false);
-          setDraft(goal);
-        }}>Cancel</AppButton>}</form>}</AppCard>,
+    goal: <AppCard className="panel" as="section"><GoalWidget goals={goals} today={today} onEdit={onGoal}/></AppCard>,
     prs: <AppCard className="panel" as="section"><h2>Personal Records</h2><Tabs defaultValue="force"><TabsList className="w-full mb-2"><TabsTrigger value="force">Finger strength</TabsTrigger><TabsTrigger value="climbing">Climbing</TabsTrigger></TabsList><TabsContent value="force"><p className="muted">All-time · matching grip and edge</p>{pr ? <><AppLabel>Setup<AppSelect value={pr.id} onChange={e => setPrId(e.target.value)}>{prs.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}</AppSelect></AppLabel><Table className="pr-table"><TableHeader><TableRow><TableHead>Test</TableHead><TableHead>Left</TableHead><TableHead>Right</TableHead>{Object.keys(pr.records).some(k => k.endsWith(':both')) && <TableHead>Both hands</TableHead>}</TableRow></TableHeader><TableBody>{[['peak_force', 'Peak force'], ['ten_second', '10s average']].map(([type, label]) => <TableRow key={type}><TableHead>{label}</TableHead>{['left', 'right', ...(Object.keys(pr.records).some(k => k.endsWith(':both')) ? ['both'] : [])].map(hand => {
                 const r = pr.records[type + ':' + hand];
                 return <TableCell key={hand}>{r ? <><strong>{r.value} {pr.unit}</strong><small>{r.date}</small></> : '—'}</TableCell>;

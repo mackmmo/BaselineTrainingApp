@@ -4,14 +4,14 @@ import {Button} from '../../components/ui/button.jsx';
 import {Segments} from './Segments.jsx';
 import {historyEntries} from './historyData.js';
 
-const kinds={sessions:'Session',workouts:'Workout',exercises:'Exercise',climbs:'Climb'};
+const kinds={climbing:'Climbing',workouts:'Workout',exercises:'Exercise',climbs:'Climb'};
 export function History({sessions,range,onInspect,onDelete,busy}){
  const [filter,setFilter]=useState('all'),[limit,setLimit]=useState(8);
  const rows=historyEntries(sessions,filter);
  return <>
   <h2>History</h2>
   <p className="muted">{range.label}</p>
-  <Segments label="History entries" options={{all:'All',exercises:'Exercises',workouts:'Workouts',sessions:'Sessions'}}
+  <Segments label="History entries" options={{all:'All',workouts:'Workouts',exercises:'Exercises'}}
    value={filter} onChange={value=>{setFilter(value);setLimit(8);}}/>
   {!rows.length&&<p className="py-3 text-sm text-muted-foreground">No matching entries in this period.</p>}
   <div className="compact-history">{rows.slice(0,limit).map(({session:s,kind,title,detail,workoutId},index)=>
@@ -20,7 +20,7 @@ export function History({sessions,range,onInspect,onDelete,busy}){
      <strong className="max-w-full font-semibold">{title}</strong>
      <small className="max-w-full font-normal">{s.date} · {kinds[kind]} · {detail}</small>
     </Button>
-    {kind==='sessions'&&<Button variant="ghost" size="icon" disabled={busy} aria-label={'Delete '+s.name+' on '+s.date} onClick={()=>onDelete(s)}><Trash2/></Button>}
+    {kind==='climbing'&&<Button variant="ghost" size="icon" disabled={busy} aria-label={'Delete '+s.name+' on '+s.date} onClick={()=>onDelete(s)}><Trash2/></Button>}
    </article>)}</div>
   {limit<rows.length&&<Button variant="outline" size="sm" onClick={()=>setLimit(n=>n+8)}>Show more</Button>}
  </>;

@@ -8,15 +8,22 @@ export function historyEntries(sessions,filter='all'){
   const add=(kind,title,detail,workoutId=null)=>{
    if(filter==='all'||filter===kind)rows.push({kind,title,detail,workoutId,session:s});
   };
-  add('sessions',s.name,[sessionDuration(s),'RPE '+(s.effort??'—')].join(' · '));
+  const summary=[sessionDuration(s),'RPE '+(s.effort??'—')].join(' · ');
   if(s.kind==='climbing'){
+   add('climbing',s.name,summary);
    for(const climb of s.climbs||[])add('climbs',climb.name||'Unnamed climb',[climb.grade,...(climb.tags||[])].join(' · '));
    continue;
   }
   const times=reviewedTimes(s);
   for(const block of s.workouts?.length?s.workouts:[s]){
    const id=block===s?null:block.id;
-   if(!block.dropped)add('workouts',block.name,s.name,id);
+   if(!block.dropped){
+    const elapsed=(block.exercises||[]).reduce((sum,e)=>sum+(times[e.id]||0),0);
+    const detail=s.workouts?.length>1
+     ?[elapsed>0?formatDuration(elapsed/60000)+' elapsed':null,'Session RPE '+(s.effort??'—')].filter(Boolean).join(' · ')
+     :summary;
+    add('workouts',block.name,detail,id);
+   }
    for(const [index,exercise] of (block.exercises||[]).entries()){
     const result=block.results?.[index];
     if(!result?.done)continue;

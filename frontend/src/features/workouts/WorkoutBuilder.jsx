@@ -1,5 +1,5 @@
 import {prescriptionSummary} from './prescription.js';
-import {Checkbox} from '../../components/ui/checkbox.jsx';
+import {Switch} from '../../components/ui/switch.jsx';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
 import React,{useEffect,useState} from 'react';
 import {Plus, X, ChevronUp, ChevronDown} from 'lucide-react';
@@ -128,7 +128,7 @@ export function WorkoutBuilder({workouts,refresh}){
      </li>)}</ol>}
     </ScrollArea>
     <div className="workout-editor-footer">
-     <label className="flex items-center gap-2 text-xs"><Checkbox checked={!!draft.is_shared} disabled={busy} onCheckedChange={checked=>update({is_shared:checked===true})}/>Share with all users</label>
+     <label className="flex items-center gap-2 text-xs"><Switch checked={!!draft.is_shared} disabled={busy} onCheckedChange={checked=>update({is_shared:checked===true})}/>Share with all users</label>
      {message&&<span role="status" className="text-xs text-muted-foreground">{message}</span>}
      <div className="ml-auto flex items-center gap-2">
 

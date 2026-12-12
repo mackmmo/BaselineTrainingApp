@@ -1,10 +1,12 @@
+import {DayGoals} from '../calendar/Goals.jsx';
+import {goalsOn} from '../calendar/goals.js';
 import React,{useState} from 'react';
 import {Plus,ChevronRight} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {formatDuration,sessionMinutes,sessionDuration} from '../../lib/duration.js';
 import {weekDates,sessionWorkoutNames} from './homeData.js';
 
-export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
+export function WeekSchedule({sessions,goals,onGoal,today,busy,onInspect,onPlan}) {
  const days=weekDates(today).map(date=>({date,sessions:sessions.filter(s=>s.date===date).sort((a,b)=>(a.position||0)-(b.position||0)||a.id-b.id)}));
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
@@ -34,12 +36,13 @@ export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
     <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}{selectedTotal>0&&<span className="ml-2 text-xs text-muted-foreground">{formatDuration(selectedTotal)}</span>}</span>
     <Button variant="ghost" size="sm" onClick={()=>onPlan(selected.date)}><Plus/>Add</Button>
    </div>
+   <DayGoals goals={goals} date={selected.date} onEdit={onGoal}/>
    {selected.sessions.length?<div className="divide-y">{selected.sessions.map(session=>{
     return <Button key={session.id} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onInspect(session.id)}>
      <span className="min-w-0 break-words">{sessionWorkoutNames(session).join(' · ')}</span>
      <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{session.status==='completed'&&session.effort&&`RPE ${session.effort} · `}{sessionDuration(session)}<ChevronRight className="size-4"/></span>
     </Button>;
-   })}</div>:<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
+   })}</div>:!goalsOn(goals,selected.date).length&&<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
   </div>
  </section>;
 }

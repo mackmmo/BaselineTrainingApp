@@ -1,3 +1,5 @@
+import {GoalDialog,DayGoals} from '../features/calendar/Goals.jsx';
+import {goalsOn} from '../features/calendar/goals.js';
 import {ScheduleMenu} from '../features/calendar/ScheduleMenu.jsx';
 import {finishClimbing,stamp,toggleExercise} from '../features/sessions/checklist.js';
 import {sessionActivityTitle} from '../features/dashboard/homeData.js';
@@ -76,7 +78,24 @@ export default function App() {
     [assessmentDraft, setAssessmentDraft] = useState(null);
   const [mobileDetail, setMobileDetail] = useState(false);
   const [calendarView,setCalendarView]=useState('month');
+  const [goals,setGoals]=useState([]),[goalDraft,setGoalDraft]=useState(null);
+  const sortedGoals=goals.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
+  function saveGoal(saved,id){
+    setGoals(rows=>[...rows.filter(row=>row.id!==id),...(saved?[saved]:[])]);
+    setGoalDraft(null);
+    if(saved&&page==='calendar'){
+      setSelected(saved.date);
+      setMonth(new Date(saved.date+'T12:00:00'));
+      changeView('month');
+      setMobileDetail(true);
+    }
+  }
   function openSchedule(tab){
+    if(tab==='goal'){
+      const date=selected&&selected.slice(0,7)===dateKey(month).slice(0,7)?selected:dateKey(new Date(month.getFullYear(),month.getMonth(),1));
+      setGoalDraft({date});
+      return;
+    }
     if(calendarView!=='month'||!selected||!selected.startsWith(dateKey(month).slice(0,7))){
       setSelected(dateKey(new Date(month.getFullYear(),month.getMonth(),1)));
     }
@@ -123,7 +142,8 @@ export default function App() {
     }
   }
   async function refresh() {
-    const [w, s, c, a] = await Promise.all([api('workouts/'), api('sessions/'), api('cycles/'), api('assessments/')]);
+    const [w, s, c, a, g] = await Promise.all([api('workouts/'), api('sessions/'), api('cycles/'), api('assessments/'),api('goals/')]);
+    setGoals(g);
     setWorkouts(w);
     setSessions(s);
     setCycles(c);
@@ -363,12 +383,13 @@ export default function App() {
       }}>{register ? 'Sign in' : 'Create account'}</AppButton></section></main>;
   return <div className={'app ' + (page === 'calendar' ? 'calendar-app ' + (mobileDetail ? 'mobile-detail-open' : '') : '')}><AppNavigation page={page} onNavigate={nav} busy={busy} onSignOut={() => run(async () => {
         await api('auth/', 'DELETE');
+        setGoals([]);setGoalDraft(null);
         setUser(null);
         setActive(null);
         setCycleId('');
         setPage('overview');
       })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1 className={page==='session'?'session-main-title':undefined}>{page === 'calendar' ? 'Scheduler' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active ? sessionActivityTitle(active) : 'Session'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page==='calendar'&&<><ScheduleMenu onChoose={openSchedule}/>{cycles.length>0&&<AppLabel className="cycle-picker"><AppSelect aria-label="Training cycle" value={cycleId} onChange={e=>{const id=e.target.value;setCycleId(id);const chosen=cycles.find(c=>String(c.id)===id);if(chosen){setMonth(new Date(chosen.start+'T12:00:00'));setSelected(chosen.start);}}}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel>}</>}</div>
-  {page === 'calendar' && <><div className={'calendar-layout '+(calendarView!=='month'?'calendar-overview ':'') + (selected ? 'has-selection' : '')}><TrainingCalendar month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} view={calendarView} setView={changeView} onOpenMonth={date=>{setMonth(date);setSelected(dateKey(date));changeView('month');}} cycleRange={cycleRange} rangeAnchor={rangeAnchor} />{calendarView==='month'&&<aside className="detail">{calendarTab==='cycles'&&<AppButton variant="link" className="max-[700px]:hidden px-0" onClick={()=>changeView("month")}>← Day schedule</AppButton>}{!planning&&<AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => {setMobileDetail(false);setPlanning(false);setCalendarTab("day");setRangeAnchor(null);}}>← Back to scheduler</AppButton>}<div className="calendar-panel-body">{calendarTab==='cycles'&&<BlockManager mode={cycleMode} onMode={setCycleMode} onPickDates={()=>setMobileDetail(false)} cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
+  {page === 'calendar' && <><div className={'calendar-layout '+(calendarView!=='month'?'calendar-overview ':'') + (selected ? 'has-selection' : '')}><TrainingCalendar goals={sortedGoals} onGoal={setGoalDraft} month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} view={calendarView} setView={changeView} onOpenMonth={date=>{setMonth(date);setSelected(dateKey(date));changeView('month');}} cycleRange={cycleRange} rangeAnchor={rangeAnchor} />{calendarView==='month'&&<aside className="detail">{calendarTab==='cycles'&&<AppButton variant="link" className="max-[700px]:hidden px-0" onClick={()=>changeView("month")}>← Day schedule</AppButton>}{!planning&&<AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => {setMobileDetail(false);setPlanning(false);setCalendarTab("day");setRangeAnchor(null);}}>← Back to scheduler</AppButton>}<div className="calendar-panel-body">{calendarTab==='cycles'&&<BlockManager mode={cycleMode} onMode={setCycleMode} onPickDates={()=>setMobileDetail(false)} cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
                   setCycleRange(r);
                   setRangeAnchor(null);
                   if (r) {
@@ -380,8 +401,10 @@ export default function App() {
                       }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
  <DayPlanner key={selected+':'+cycleId} sessions={shown} date={selected} cycleId={cycleId} workouts={workouts}
  onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
- <AppButton className="primary my-3" onClick={()=>setPlanning(true)}>Plan session</AppButton>
- <DayActivities onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+ <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Plan session</AppButton>
+ <AppButton onClick={()=>setGoalDraft({date:selected})}>Add goal</AppButton></div>
+ <DayGoals goals={sortedGoals} date={selected} onEdit={setGoalDraft}/>
+ <DayActivities hasGoals={goalsOn(goals,selected).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
                     if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();
@@ -424,7 +447,8 @@ export default function App() {
   {page==='health'&&<HealthCheck/>}
   {page==='profile'&&<Profile/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedClimb date={dateKey(new Date())} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedClimb date={dateKey(new Date())} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
+  {goalDraft&&<GoalDialog goal={goalDraft} onClose={()=>setGoalDraft(null)} onSaved={saveGoal}/>}
   {assessmentDraft && <AssessmentDialog record={assessmentDraft} cycles={cycles} cycleId={cycleId} onClose={() => setAssessmentDraft(null)} onChanged={refresh} />}
   </main></div>;
 }
