@@ -12,6 +12,15 @@ class ClimbingSessionTests(TestCase):
     def create(self, location='indoor', style='bouldering'):
         return self.client.post('/api/sessions/',{'date':'2026-12-10','kind':'climbing','climbing_location':location,'climbing_type':style},format='json')
 
+    def test_climb_check_round_trip_and_undo(self):
+        session = self.create().data
+        url = f"/api/sessions/{session['id']}/"
+        row = dict(grade='V5', grade_system='v', outcome='attempted', check={'at':9000,'elapsed':3000})
+        self.assertEqual(self.client.patch(url,{'climbs':[row]},format='json').status_code,200)
+        self.assertEqual(self.client.get(url).data['climbs'][0]['check'], row.pop('check'))
+        self.assertEqual(self.client.patch(url,{'climbs':[row]},format='json').status_code,200)
+        self.assertNotIn('check',self.client.get(url).data['climbs'][0])
+
     def test_unplanned_abort_after_reload(self):
         live = self.client.post('/api/sessions/', dict(date='2026-12-10', kind='climbing',
             climbing_location='board', climbing_type='bouldering', board_type='kilter', start_now=True), format='json')

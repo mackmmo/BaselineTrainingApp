@@ -70,7 +70,17 @@ class WorkoutSerializer(serializers.ModelSerializer):
         model = Workout
         exclude = ['user']
 
+class CompletionStamp(serializers.Serializer):
+    at = serializers.IntegerField(min_value=0)
+    elapsed = serializers.IntegerField(min_value=0)
+
+    def validate(self, attrs):
+        if not {'at', 'elapsed'} <= attrs.keys():
+            raise serializers.ValidationError('A checkmark requires both time and elapsed duration.')
+        return attrs
+
 class WorkoutTimerSerializer(serializers.Serializer):
+    checks = serializers.DictField(child=CompletionStamp(), required=False)
     exercise_ms = serializers.DictField(child=serializers.IntegerField(min_value=0), required=False)
     exercise_id = serializers.CharField(max_length=100, allow_null=True, required=False)
     exercise_anchor_ms = serializers.IntegerField(min_value=0, required=False)
@@ -93,6 +103,7 @@ class WorkoutTimerSerializer(serializers.Serializer):
         return attrs
 
 class ClimbSerializer(serializers.Serializer):
+    check = CompletionStamp(required=False)
     tags = serializers.ListField(child=serializers.ChoiceField(choices=ROUTE_TAGS), required=False, max_length=len(ROUTE_TAGS))
 
     def validate_tags(self, value):
@@ -236,6 +247,10 @@ class SessionSerializer(serializers.ModelSerializer):
                     attrs['timer'] = {**timer, 'elapsed_ms': attrs['actual_minutes'] * 60000}
                 if timer.get('running_since') is not None:
                     raise serializers.ValidationError({'timer':'Stop the timer before completing.'})
+                if kind == 'training' and 'timer' in attrs:
+                    total = timer.get('elapsed_ms') or (attrs.get('actual_minutes', self.instance.actual_minutes) or 0)*60000
+                    if total > 86400000 or sum(timer.get('exercise_ms', {}).values()) > total:
+                        raise serializers.ValidationError({'timer':'Exercise times must fit within the session duration (max 24 hours).'})
                 if len(results) != len(self.instance.exercises) or not all(r['done'] for r in results):
                     raise serializers.ValidationError('Finish each exercise before completing the workout.')
                 if not attrs.get('actual_minutes', self.instance.actual_minutes) or not attrs.get('effort', self.instance.effort):
@@ -279,6 +294,19 @@ class AssessmentSerializer(serializers.ModelSerializer):
         for key in (['load'] if paired else ['left_load', 'right_load']):
             attrs[key] = None
         return attrs
+
+class GoalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TrainingGoal
+        fields = ['id', 'name', 'date', 'performance_start', 'performance_end']
+
+    def validate(self, attrs):
+        start = attrs.get('performance_start', getattr(self.instance, 'performance_start', None))
+        end = attrs.get('performance_end', getattr(self.instance, 'performance_end', None))
+        if bool(start) != bool(end) or (start and start > end):
+            raise serializers.ValidationError('Provide both performance dates in chronological order.')
+        return attrs
+
 
 class TrainingGoalSerializer(serializers.ModelSerializer):
     class Meta:

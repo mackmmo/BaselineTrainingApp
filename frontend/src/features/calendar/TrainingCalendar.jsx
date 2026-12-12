@@ -1,3 +1,5 @@
+import {CycleOverview} from './CycleOverview.jsx';
+import {Segments} from '../dashboard/Segments.jsx';
 import React, { useMemo, useContext, createContext } from 'react';
 import { Calendar, CalendarDayButton } from '../../components/ui/calendar.jsx';
 import { Button } from '../../components/ui/button.jsx';
@@ -36,8 +38,7 @@ export function TrainingCalendar({
   assessments,
   cycles,
   calendarTab,
-  setCalendarTab,
-  setMobileDetail,
+  view,setView,onOpenMonth,
   cycleRange,
   rangeAnchor
 }) {
@@ -53,9 +54,14 @@ export function TrainingCalendar({
   return <section className="training-calendar"><div className="training-calendar-toolbar"><Button variant="outline" size="sm" onClick={() => {
         const d = new Date();
         setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-        onPick(keyOf(d));
-      }}>Today</Button></div>
- {calendarTab === 'day' && <p className="text-xs text-muted-foreground mb-2">Select a date to plan or view sessions.</p>}
+        if(view==='month')onPick(keyOf(d));
+      }}>Today</Button>
+      <div className="min-w-0 w-60">
+       <Segments label="Calendar view" options={{month:'Month',quarter:'3 months',year:'Year'}} value={view} onChange={setView}/>
+      </div>
+    </div>
+ {view!=='month'?<CycleOverview view={view} month={month} setMonth={setMonth} onOpen={onOpenMonth} cycles={cycles}/>:<>
+ {calendarTab==='cycles'&&<p role="status" className="text-sm mb-2 min-[701px]:hidden">{rangeAnchor?'Select the cycle end date.':'Select the cycle start date.'}</p>}
  <CalendarData.Provider value={value}><Calendar mode={range ? 'range' : 'single'} selected={range || (selected ? new Date(selected + 'T12:00:00') : undefined)} month={month} onMonthChange={setMonth} onDayClick={date => onPick(keyOf(date))} weekStartsOn={1} components={{
         DayButton: TrainingDay
       }} classNames={{
@@ -65,6 +71,6 @@ export function TrainingCalendar({
         week: 'flex w-full mt-1',
         day: 'relative w-full min-w-0 border border-border/50 rounded-md p-0 text-center',
         month: 'flex w-full flex-col gap-2'
-      }} /></CalendarData.Provider>
+      }} /></CalendarData.Provider></>}
  </section>;
 }

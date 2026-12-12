@@ -17,6 +17,21 @@ class ChartAggregationTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
+    def test_oversized_warmup_never_inflates_chart_after_timer_correction(self):
+        timer = dict(started_at=1000, elapsed_ms=1800000, stopped_at=1801000, running_since=None,
+                     exercise_ms={'warm':1536*60000,'other':600000})
+        session = self.session(timer=timer, actual_minutes=30, effort=6,
+            exercises=[dict(id='warm',name='Finger Warm Up',target='Easy'),dict(id='other',name='Pulls',target='3 sets')],
+            results=[dict(done=True,actual=''),dict(done=True,actual='')])
+        self.assertEqual({r['label']:r['value'] for r in self.query()['data']},
+                         {'Unclassified':10,'Unallocated time':20})
+        url=f'/api/sessions/{session.id}/'
+        self.assertEqual(self.client.patch(url,{'timer':timer},format='json').status_code,400)
+        timer['exercise_ms']['warm']=300000
+        saved=self.client.patch(url,{'timer':timer},format='json')
+        self.assertEqual(saved.status_code,200,saved.data)
+        self.assertEqual(self.query()['allocated_minutes'],15)
+
     def test_legacy_minutes_are_visible_without_inventing_exercise_times(self):
         self.session(actual_minutes=45)
         result = self.query()

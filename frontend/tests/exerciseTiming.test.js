@@ -28,3 +28,21 @@ test('every library exercise has a concrete analytics activity',()=>{
   assert.notEqual(exercise.activity,'unclassified',`${preset.id}: ${exercise.name} needs classification`);
  }
 });
+
+import {adjustPausedTimer} from '../src/features/sessions/exerciseTiming.js';
+import {historyEntries} from '../src/features/dashboard/historyData.js';
+test('shortening an overnight timer removes excess from the current split only',()=>{
+ const timer={elapsed_ms:1546*60000,exercise_id:'warm',exercise_anchor_ms:600000,exercise_ms:{other:600000}};
+ const fixed=adjustPausedTimer(timer,15);
+ assert.deepEqual(fixed.exercise_ms,{other:600000,warm:300000});
+ assert.equal(allocateTime(fixed,null).exercise_ms.warm,300000);
+ assert.equal(adjustPausedTimer(timer,5),null);
+ assert.deepEqual(timer.exercise_ms,{other:600000});
+});
+test('history flags an impossible 25h 36m split and retains the valid split',()=>{
+ const session={status:'completed',actual_minutes:30,timer:{exercise_ms:{warm:1536*60000,b:120000}},
+  exercises:[{id:'warm',name:'Finger Warm Up'},{id:'b',name:'Pulls'}],results:[{done:true},{done:true}]};
+ const rows=historyEntries([session],'exercises');
+ assert.match(rows[0].detail,/Review time/);
+ assert.match(rows[1].detail,/2m elapsed/);
+});

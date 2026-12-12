@@ -239,6 +239,37 @@ class AssessmentTests(TestCase):
 
 
 class TrainingGoalTests(TestCase):
+    def test_optional_performance_period(self):
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user('goal-window'))
+        payload = dict(name='Trip', date='2027-01-01', performance_start='2026-12-27')
+        self.assertEqual(client.post('/api/goals/',payload,format='json').status_code,400)
+        payload['performance_end']='2027-01-06'
+        saved=client.post('/api/goals/',payload,format='json').data
+        url=f"/api/goals/{saved['id']}/"
+        self.assertEqual(client.patch(url,{'performance_end':'2026-12-20'},format='json').status_code,400)
+        self.assertEqual(client.patch(url,{'performance_start':None,'performance_end':None},format='json').status_code,200)
+        self.assertIsNone(client.get(url).data['performance_end'])
+
+    def test_multiple_goals_are_private_and_legacy_goal_survives(self):
+        client = APIClient()
+        owner = User.objects.create_user('multiple-goals')
+        client.force_authenticate(owner)
+        original = dict(name='Project',date='2027-02-28')
+        client.put('/api/training-goal/',original,format='json')
+        saved = client.post('/api/goals/',dict(name='Trip',date='2027-03-10'),format='json')
+        self.assertEqual(saved.status_code,201,saved.data)
+        url = f"/api/goals/{saved.data['id']}/"
+        self.assertEqual(len(client.get('/api/goals/').data),2)
+        self.assertEqual(client.get('/api/training-goal/').data,original)
+        client.force_authenticate(User.objects.create_user('different-owner'))
+        self.assertEqual(client.get('/api/goals/').data,[])
+        self.assertEqual(client.delete(url).status_code,404)
+        client.force_authenticate(owner)
+        self.assertEqual(client.patch(url,{'date':'2027-03-12'},format='json').data['date'],'2027-03-12')
+        self.assertEqual(client.delete(url).status_code,204)
+        self.assertEqual(len(client.get('/api/goals/').data),1)
+
     def test_goal_validation_persistence_and_ownership(self):
         user=User.objects.create_user('goal-owner')
         other=User.objects.create_user('goal-other')
@@ -410,6 +441,7 @@ class AnalyticsStorageTests(TestCase):
         s=self.client.post('/api/sessions/',{'workout_id':w.id,'date':'2026-12-10'},format='json').data
         eid=s['exercises'][0]['id']
         timer={'elapsed_ms':60000,'started_at':1000,'stopped_at':61000,'running_since':None,'updated_at':61000,'exercise_id':None,'exercise_anchor_ms':60000,'exercise_ms':{eid:60000}}
+        timer['checks']={eid:{'at':61000,'elapsed':60000}}
         response=self.client.patch(f"/api/sessions/{s['id']}/",{'timer':timer},format='json')
         self.assertEqual(response.status_code,200,response.data)
         self.assertEqual(response.data['timer'],timer)

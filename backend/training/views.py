@@ -15,7 +15,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.generics import get_object_or_404
 from .models import LibraryExercise
-from .serializers import LibraryExerciseSerializer
+from .serializers import LibraryExerciseSerializer, GoalSerializer
 from .models import Cycle, Workout, Session, Assessment, TrainingGoal
 from .serializers import CycleSerializer, WorkoutSerializer, SessionSerializer, AssessmentSerializer, TrainingGoalSerializer
 
@@ -57,6 +57,10 @@ class OwnedViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(user=self.request.user).order_by('id')
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+class GoalViewSet(OwnedViewSet):
+    queryset = TrainingGoal.objects.all()
+    serializer_class = GoalSerializer
 
 class CycleViewSet(OwnedViewSet):
     queryset = Cycle.objects.all()

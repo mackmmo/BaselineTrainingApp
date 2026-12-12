@@ -13,7 +13,6 @@ export function SessionExercises({
   busy,
   onReorder,
   onDelete,
-  workouts = [],
   onWorkouts,
   readOnly = false
 }) {
@@ -52,12 +51,5 @@ export function SessionExercises({
        {editable && onReorder && <div className="exercise-row-actions"><DragHandle name={exercise.name} index={localIndex} count={indices.length} disabled={busy} onMove={to => onReorder(session, moveItem(session.exercises.map((_, j) => j), i, indices[to].i))} /></div>}</div>
      </li>)}</ul>}
    </section>;
-    })}{!focusedId && editable && onWorkouts && <form className="session-add-workout" onSubmit={e => {
-      e.preventDefault();
-      const id = Number(new FormData(e.currentTarget).get('workout'));
-      if (id) onWorkouts(session, {
-        operation: 'add',
-        workout_id: id
-      });
-    }}><AppLabel>Add workout<AppSelect name="workout" required disabled={busy} defaultValue=""><option value="" disabled>Select workout</option>{workouts.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</AppSelect></AppLabel><AppButton disabled={busy || !workouts.length}>Add</AppButton></form>}</div>;
+    })}</div>;
 }

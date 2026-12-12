@@ -96,17 +96,24 @@ def aggregate(user, query):
             continue
         timer = session.timer or {}
         timings = timer.get('exercise_ms', {})
+        total = timer.get('elapsed_ms') or (session.actual_minutes or 0)*60000
+        # Old manual timer corrections could leave a longer exercise behind.
+        # Keep independently valid splits. Ambiguous totals stay unallocated.
+        timings = {key:ms for key,ms in timings.items() if isinstance(ms,(int,float))
+                   and 0 < ms <= 86400000 and (not total or ms <= total)}
+        if total and sum(timings.values()) > total:
+            timings = {}
+        if not total:
+            total = sum(timings.values())
         matched = 0
         for workout in workouts:
             for exercise in workout.exercises:
-                duration = timings.get(exercise.get('id'), 0)
+                duration = timings.pop(exercise.get('id'), 0)
                 if not isinstance(duration, (float, int)) or duration <= 0: continue
                 matched += duration
                 label = {'activity':ACTIVITY_LABELS.get(exercise.get('activity'),'Unclassified'),'exercise':exercise['name'],'workout':workout.name,'category':workout.category}.get(group, date_key)
                 add(label, duration/60000)
         # Keep older/manual totals and orphaned/deleted exercise time visible.
-        total = timer.get('elapsed_ms',0) if timer.get('started_at') is not None else (session.actual_minutes or 0)*60000
-        total = max(total, sum(v for v in timings.values() if isinstance(v,(int,float)) and v>0), matched)
         remainder = max(0,total-matched)
         # A session total is attributable at the workout/category level when
         # every snapshot has the same label, even without an exercise ledger.

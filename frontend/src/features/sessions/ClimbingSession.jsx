@@ -1,3 +1,6 @@
+import {CompletionBubble} from './CompletionBubble.jsx';
+import {climbChecks,intervals} from './checklist.js';
+import {formatTimer} from './workoutTimer.js';
 import {RouteName} from './RouteName.jsx';
 import {boards} from './boards.js';
 import {RouteTagPicker,RouteTagList} from './RouteTagPicker.jsx';
@@ -11,8 +14,13 @@ import {AppLabel,AppInput,AppSelect,AppAlert,AppTextarea} from '../../components
 import {api} from '../../lib/api.js';
 export const climbingTypes={bouldering:'Bouldering',rope:'Rope climbing',sport:'Sport',trad:'Trad'};
 export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Gym':'Outdoor'} · ${climbingTypes[s.climbing_type]||''}`;
-export function ClimbingDetails({session,showType=true}){
- return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{sessionMinutes(session)>0&&` · ${sessionDuration(session)}`}{session.effort&&` · RPE ${session.effort}`}</p>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="border-b pb-2 text-sm"><strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{showType&&session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
+export function ClimbingDetails({session,showType=true,onToggle,busy}){
+ const times=intervals(climbChecks(session.climbs||[]));
+ return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{sessionMinutes(session)>0&&` · ${sessionDuration(session)}`}{session.effort&&` · RPE ${session.effort}`}</p>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="flex items-start border-b pb-2 text-sm">
+ {onToggle&&<CompletionBubble name={r.name||r.grade+' climb '+(i+1)} checked={!!r.check} disabled={busy} onToggle={()=>onToggle(i)}/>}
+ <div className="min-w-0 flex-1 break-words pt-2">
+ {r.check&&<small className="float-right tabular-nums text-muted-foreground">{formatTimer(times[i])} elapsed</small>}
+ <strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></div></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{showType&&session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
 }
 export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
  const [hours,setHours]=useState(0),[minutes,setMinutes]=useState(0);

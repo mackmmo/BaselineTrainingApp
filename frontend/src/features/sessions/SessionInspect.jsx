@@ -1,3 +1,5 @@
+import {recordedMs,splitTotal,reviewedTimes} from './exerciseTiming.js';
+import {emptyTimer} from './workoutTimer.js';
 import {ClimbingCompletion} from './ClimbingSession.jsx';
 import {sessionDuration} from '../../lib/duration.js';
 import React, {useState} from 'react';
@@ -27,6 +29,9 @@ export function SessionInspect({
 export function SessionDetails({session, onEditSession, onDeleteSession, initialEditing=false, focusedId, ...props}) {
   const [editing, setEditing] = useState(initialEditing);
   const [saveError,setSaveError]=useState('');
+  const splits=session.timer?.exercise_ms||{};
+  const names=new Map((session.workouts||[]).flatMap(block=>block.exercises.map(e=>[e.id,e.name])));
+  const valid=reviewedTimes(session);
   const completed=session.status==='completed';
   async function save(changes){
     setSaveError('');
@@ -45,10 +50,36 @@ export function SessionDetails({session, onEditSession, onDeleteSession, initial
       <form className="space-y-3" onSubmit={event=>{
         event.preventDefault();
         const data=new FormData(event.currentTarget);
-        save({effort:Number(data.get('effort')),notes:data.get('notes')});
+        const edits={effort:Number(data.get('effort')),notes:data.get('notes')};
+        const exercise_ms={...splits};
+        let changed=false;
+        for(const [id,ms] of Object.entries(splits)){
+          const value=data.get('split-'+id);
+          if(value!==null&&value!==String(Number((ms/60000).toFixed(2)))){
+            exercise_ms[id]=Math.round(Number(value)*60000);
+            changed=true;
+          }
+        }
+        if(changed){
+          if(splitTotal(exercise_ms)>recordedMs(session)){
+            setSaveError('Exercise times exceed the recorded session duration.');
+            return;
+          }
+          edits.timer={...emptyTimer(),...session.timer,exercise_ms,exercise_id:null,exercise_anchor_ms:recordedMs(session),updated_at:Date.now()};
+        }
+        save(edits);
       }}>
         <AppLabel>Session RPE (1–10)<AppInput name="effort" type="number" min="1" max="10" required defaultValue={session.effort}/></AppLabel>
         <AppLabel>Notes<AppTextarea name="notes" defaultValue={session.notes}/></AppLabel>
+        {Object.keys(splits).length>0&&<details open={splitTotal(splits)>recordedMs(session)}>
+          <summary className="cursor-pointer text-sm font-medium">Exercise minutes · {sessionDuration(session)} total</summary>
+          <div className="mt-2 space-y-2">
+            {Object.entries(splits).map(([id,ms])=><AppLabel key={id} className="grid grid-cols-[1fr_6rem] items-center">
+              <span>{names.get(id)||'Removed exercise'}{ms>0&&valid[id]==null&&<small className="block text-destructive">Review time</small>}</span>
+              <AppInput type="number" min="0" step="any" required name={'split-'+id} defaultValue={Number((ms/60000).toFixed(2))}/>
+            </AppLabel>)}
+          </div>
+        </details>}
         {saveError&&<p role="alert">{saveError}</p>}
         <AppButton disabled={props.busy}>Save changes</AppButton>
       </form>:<div className="text-sm"><p>{sessionDuration(session)} · RPE {session.effort??'—'}</p><p className="whitespace-pre-wrap">{session.notes}</p></div>)}

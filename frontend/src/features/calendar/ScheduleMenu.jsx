@@ -1,0 +1,15 @@
+import React,{useState} from 'react';
+import {Plus} from 'lucide-react';
+import {Button} from '../../components/ui/button.jsx';
+import {Popover,PopoverTrigger,PopoverContent} from '../../components/ui/popover.jsx';
+
+export function ScheduleMenu({onChoose}){
+ const [open,setOpen]=useState(false);
+ return <Popover open={open} onOpenChange={setOpen}>
+  <PopoverTrigger asChild><Button size="sm">Schedule <Plus aria-hidden="true"/></Button></PopoverTrigger>
+  <PopoverContent align="end" className="w-48 p-1" aria-label="Schedule">
+   {['Plan session','Cycle planner'].map((label,i)=>
+    <Button key={label} variant="ghost" className="w-full justify-start" onClick={()=>{setOpen(false);onChoose(i?'cycles':'day');}}>{label}</Button>)}
+  </PopoverContent>
+ </Popover>;
+}

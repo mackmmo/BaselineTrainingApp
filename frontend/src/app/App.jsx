@@ -1,4 +1,5 @@
-import {SchedulerActions} from '../features/calendar/SchedulerActions.jsx';
+import {ScheduleMenu} from '../features/calendar/ScheduleMenu.jsx';
+import {finishClimbing,stamp,toggleExercise} from '../features/sessions/checklist.js';
 import {sessionActivityTitle} from '../features/dashboard/homeData.js';
 import {Profile} from '../features/profile/Profile.jsx';
 import {HomeCheckIn} from '../features/health/HomeCheckIn.jsx';
@@ -7,7 +8,7 @@ import {HealthCheck,HealthCheckPrompt} from '../features/health/HealthCheck.jsx'
 import {UnplannedClimb,ClimbingCompletion,ClimbingDetails,climbingLabel} from '../features/sessions/ClimbingSession.jsx';
 import {AppNavigation} from './AppNavigation.jsx';
 import {inCycle} from '../features/dashboard/dashboardData.js';
-import {allocateTime,currentExerciseId} from '../features/sessions/exerciseTiming.js';
+
 import {AppAlert} from '../components/app-ui.jsx';
 import {confirmAction} from '../components/ConfirmHost.jsx';
 import {AppLabel,AppInput,AppButton,AppSelect,AppProgress,AppCard,AppTextarea} from '../components/app-ui.jsx';
@@ -24,7 +25,7 @@ import { ExerciseInfo } from '../features/workouts/ExerciseInfo.jsx';
 import { WorkoutBuilder } from '../features/workouts/WorkoutBuilder.jsx';
 import { Assessments, protocols, hands, assessmentResult, measurements } from '../features/assessments/Assessments.jsx';
 import { TrainingCalendar } from '../features/calendar/TrainingCalendar.jsx';
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.jsx';
+
 import { BlockManager } from '../features/calendar/BlockManager.jsx';
 import { blocksOnDate, blockColor } from '../features/calendar/calendarBlocks.js';
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -74,13 +75,37 @@ export default function App() {
   const [assessments, setAssessments] = useState([]),
     [assessmentDraft, setAssessmentDraft] = useState(null);
   const [mobileDetail, setMobileDetail] = useState(false);
-  const [planType,setPlanType]=useState('workout');
+  const [calendarView,setCalendarView]=useState('month');
+  function openSchedule(tab){
+    if(calendarView!=='month'||!selected||!selected.startsWith(dateKey(month).slice(0,7))){
+      setSelected(dateKey(new Date(month.getFullYear(),month.getMonth(),1)));
+    }
+    setCalendarView('month');
+    setPlanning(tab==='day');
+    setRangeAnchor(null);
+    setCycleRange(null);
+    setCycleMode('manage');
+    setCalendarTab(tab);
+    setMobileDetail(true);
+  }
+  function changeView(view){
+    setCalendarView(view);
+    setPlanning(false);
+    setCalendarTab('day');
+    setMobileDetail(false);
+    setRangeAnchor(null);
+  }
+  const [cycleMode,setCycleMode]=useState('manage');
+  const [planning,setPlanning]=useState(false);
+  const [undoable,setUndoable]=useState(false);
   const [calendarTab, setCalendarTab] = useState('day'),
     [cycleRange, setCycleRange] = useState(null),
     [rangeAnchor, setRangeAnchor] = useState(null);
   function pickCalendarDay(key) {
+    setPlanning(false);
     setSelected(key);
     if (window.matchMedia('(max-width:700px)').matches && (calendarTab === 'day' || rangeAnchor)) setMobileDetail(true);
+    if(calendarTab==='cycles'&&cycleMode==='manage'){setCalendarTab('day');return;}
     if (calendarTab === 'cycles') {
       if (!rangeAnchor) {
         setRangeAnchor(key);
@@ -146,7 +171,11 @@ export default function App() {
         ...s.timer
       } : readTimer(user, s.id, s.timer);
       if (s.status === 'planned') timer = startTimer(emptyTimer());
-      if(s.status !== 'completed') timer=allocateTime(timer,currentExerciseId(s));
+      if(s.status!=='completed'){
+        if(timer.started_at==null)timer=startTimer(timer);
+        timer={...timer,exercise_id:null};
+      }
+      setUndoable(false);
       const next = s.status !== 'completed' ? await api(`sessions/${s.id}/`, 'PATCH', {
         status: 'in_progress',
         timer
@@ -203,9 +232,10 @@ export default function App() {
     });
   }
   function nav(p) {
+    setPlanning(false);
     setPage(p);
     setError('');
-    if (p === 'calendar') {setMobileDetail(false);setCalendarTab('day');if(!selected)setSelected(dateKey(new Date()));}
+    if (p === 'calendar') {setCalendarView('month');setMobileDetail(false);setRangeAnchor(null);setCalendarTab('day');if(!selected)setSelected(dateKey(new Date()));}
   }
   function updateResult(i, field, value) {
     setActive(a => ({
@@ -216,10 +246,24 @@ export default function App() {
       } : r)
     }));
   }
-  async function saveSession(finish = false, results = active.results, climbs) {
+  function checkExercise(index){
+    if(busy)return;
+    const {results,timer,finish}=toggleExercise(active,index);
+    saveSession(finish,results,undefined,active.status==='completed'?startTimer(timer):timer);
+  }
+  function checkClimb(index){
+    const climbs=active.climbs.map((row,i)=>{
+      if(i!==index)return row;
+      const {check,...rest}=row;
+      return check?rest:{...row,check:stamp(active.timer)};
+    });
+    return saveClimbs(climbs);
+  }
+  async function saveSession(finish = false, results = active.results, climbs, snapshot=active.timer) {
     await run(async () => {
-      const timer = allocateTime(finish ? stopTimer(active.timer) : active.timer,finish ? null : currentExerciseId(active,results));
-      const minutes = timer.started_at == null ? active.actual_minutes === '' ? null : Number(active.actual_minutes) : timerMinutes(timer);
+      const timer = !finish?snapshot:active.kind==='climbing'?finishClimbing(snapshot,climbs??active.climbs):stopTimer(snapshot);
+      if(!Number.isInteger(Number(active.effort))||active.effort<1||active.effort>10)throw new Error('Enter an RPE from 1 to 10.');
+      const minutes = timer.started_at == null ? Number(active.actual_minutes)||null : timerMinutes(timer)??(finish?1:null);
       if (minutes > 1440) throw new Error('Workout timer exceeds 24 hours. Pause the timer and use Adjust time to correct the duration.');
       const saved = await api(`sessions/${active.id}/`, 'PATCH', {
         results,
@@ -235,11 +279,12 @@ export default function App() {
         ...saved,
         timer
       });
-      await refresh();
+      setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
       if (finish) {
         setClimbingComplete(false);
         setSelected(saved.date);
-        backToOrigin();
+        if(active.kind==='climbing')backToOrigin();
+        else setUndoable(true);
       }
     });
   }
@@ -251,12 +296,11 @@ export default function App() {
         delete_exercise: index,
         ...(isActive ? {
           results: active.results,
-          timer: allocateTime(active.timer,null)
+          timer: active.timer
         } : {})
       });
       if (isActive) {
-        const timer=allocateTime(saved.timer,currentExerciseId(saved));
-        await api(`sessions/${saved.id}/`,'PATCH',{timer});
+        const timer=saved.timer;
         cacheTimer(user,saved.id,timer);
         setActive(a=>({...a,...saved,timer}));
       }
@@ -273,14 +317,13 @@ export default function App() {
       const isActive = page === 'session' && active?.id === session.id;
       if (isActive) await api(`sessions/${session.id}/`, 'PATCH', {
         results: active.results,
-        timer: allocateTime(active.timer,null),
+        timer: active.timer,
         notes: active.notes,
         effort: Number(active.effort)
       });
       const saved = await api(`sessions/${session.id}/workouts/`, 'POST', change);
       if (isActive) {
-        const timer=allocateTime(saved.timer,currentExerciseId(saved));
-        await api(`sessions/${saved.id}/`,'PATCH',{timer});
+        const timer=saved.timer;
         cacheTimer(user,saved.id,timer);
         setActive(a=>({...saved,timer,actual_minutes:a.actual_minutes,effort:a.effort}));
       }
@@ -324,17 +367,21 @@ export default function App() {
         setActive(null);
         setCycleId('');
         setPage('overview');
-      })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1 className={page==='session'?'session-main-title':undefined}>{page === 'calendar' ? 'Scheduler' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active ? sessionActivityTitle(active) : 'Session'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page === 'calendar' && (cycles.length ? <AppLabel className="cycle-picker">Training cycle<AppSelect value={cycleId} onChange={e => setCycleId(e.target.value)}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel> : null)}</div>
-  {page === 'calendar' && <><SchedulerActions onSession={type=>{const date=selected||dateKey(new Date());setSelected(date);setMonth(new Date(date+'T12:00:00'));setPlanType(type);setCalendarTab('day');setRangeAnchor(null);setMobileDetail(true);}} onCycle={()=>{setCalendarTab('cycles');setCycleRange(null);setRangeAnchor(null);setMobileDetail(false);}} onManageCycles={()=>{setCalendarTab('cycles');setMobileDetail(true);}} cycleMode={calendarTab==='cycles'&&!mobileDetail} picking={!!rangeAnchor}/><div className={'calendar-layout ' + (selected ? 'has-selection' : '')}><TrainingCalendar month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} setCalendarTab={setCalendarTab} setMobileDetail={setMobileDetail} cycleRange={cycleRange} rangeAnchor={rangeAnchor} /><aside className="detail"><AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => setMobileDetail(false)}>← Back to scheduler</AppButton><Tabs value={calendarTab} onValueChange={setCalendarTab} className="calendar-panel-tabs"><TabsList className="w-full"><TabsTrigger value="day">Sessions</TabsTrigger><TabsTrigger value="cycles">Cycle planner</TabsTrigger></TabsList></Tabs><div className="calendar-panel-body"><div hidden={calendarTab !== 'cycles'}><AppButton className="mobile-range-picker" type="button" onClick={() => setMobileDetail(false)}>Choose dates on calendar</AppButton><BlockManager cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
+      })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1 className={page==='session'?'session-main-title':undefined}>{page === 'calendar' ? 'Scheduler' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active ? sessionActivityTitle(active) : 'Session'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page==='calendar'&&<><ScheduleMenu onChoose={openSchedule}/>{cycles.length>0&&<AppLabel className="cycle-picker"><AppSelect aria-label="Training cycle" value={cycleId} onChange={e=>{const id=e.target.value;setCycleId(id);const chosen=cycles.find(c=>String(c.id)===id);if(chosen){setMonth(new Date(chosen.start+'T12:00:00'));setSelected(chosen.start);}}}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel>}</>}</div>
+  {page === 'calendar' && <><div className={'calendar-layout '+(calendarView!=='month'?'calendar-overview ':'') + (selected ? 'has-selection' : '')}><TrainingCalendar month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} view={calendarView} setView={changeView} onOpenMonth={date=>{setMonth(date);setSelected(dateKey(date));changeView('month');}} cycleRange={cycleRange} rangeAnchor={rangeAnchor} />{calendarView==='month'&&<aside className="detail">{calendarTab==='cycles'&&<AppButton variant="link" className="max-[700px]:hidden px-0" onClick={()=>changeView("month")}>← Day schedule</AppButton>}{!planning&&<AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => {setMobileDetail(false);setPlanning(false);setCalendarTab("day");setRangeAnchor(null);}}>← Back to scheduler</AppButton>}<div className="calendar-panel-body">{calendarTab==='cycles'&&<BlockManager mode={cycleMode} onMode={setCycleMode} onPickDates={()=>setMobileDetail(false)} cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
                   setCycleRange(r);
                   setRangeAnchor(null);
                   if (r) {
                     const d = new Date(r.start + 'T12:00:00');
                     setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
                   }
-                }} /></div><div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2><div className="selected-blocks">{blocksOnDate(cycle ? [cycle] : cycles, selected).map(b => <div key={b.id}><span className="block-swatch" style={{
+                }} />}<div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2><div className="selected-blocks">{blocksOnDate(cycle ? [cycle] : cycles, selected).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
-                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div><p className="muted">{shown.filter(s => s.date === selected).length} sessions · {shownAssessments.filter(a => a.date === selected).length} assessments</p><DayPlanner initialType={planType} key={`${selected}:${cycleId}:${planType}`} date={selected} cycleId={cycleId} workouts={workouts} onSaved={refresh} onAssessment={openAssessment} onNewWorkout={()=>nav('planner')} /><DayActivities onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
+ <DayPlanner key={selected+':'+cycleId} sessions={shown} date={selected} cycleId={cycleId} workouts={workouts}
+ onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
+ <AppButton className="primary my-3" onClick={()=>setPlanning(true)}>Plan session</AppButton>
+ <DayActivities onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
                     if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();
@@ -345,39 +392,39 @@ export default function App() {
                       items
                     });
                     await refresh();
-                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></> : <div className="empty"><p>Select a day to plan a workout, climbing session, or assessment.</p></div>}</div></div></aside></div></>}
+                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></>}</> : <div className="empty"><p>Select a day to plan a workout, climbing session, or assessment.</p></div>}</div></div></aside>}</div></>}
   <div hidden={page !== 'planner'}><WorkoutBuilder key={user} workouts={workouts} refresh={refresh} /></div>
   {page==='session'&&active?.status==='in_progress'&&<div className="flex justify-end mb-2"><AppButton variant="ghost" size="sm" disabled={busy} onClick={()=>abortSession(active)}>Abort session</AppButton></div>}
-  {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length}/{active.exercises.length} complete</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy || active.status === 'completed'} onChange={timer => setActive(a => ({
+  {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length}/{active.exercises.length} complete</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy} onChange={timer => setActive(a => ({
           ...a,
           timer
         }))} /><ExerciseFlow onDrop={id => editSessionWorkouts(active, {
           operation: 'drop',
           id
-        })} onDelete={i => deleteExercise(active, i)} session={active} busy={busy} onResult={updateResult} onComplete={i => saveSession(false, active.results.map((r, j) => i === j ? {
-          ...r,
-          done: true
-        } : r))} />{(active.status === 'completed' || active.results.every(r => r.done)) && <AppCard className="panel" as="div"><h2>Session log</h2><div className="form-row">{active.timer.started_at == null && <AppLabel>Actual minutes (if not timed)<AppInput type="number" min="1" max="1440" disabled={active.status === 'completed'} value={active.actual_minutes} onChange={e => setActive({
-                ...active,
-                actual_minutes: e.target.value
-              })} /></AppLabel>}<AppLabel>Effort (1–10)<AppInput type="number" min="1" max="10" disabled={active.status === 'completed'} value={active.effort} onChange={e => setActive({
-                ...active,
-                effort: e.target.value
-              })} /></AppLabel></div><AppLabel>Notes<AppTextarea disabled={active.status === 'completed'} value={active.notes} onChange={e => setActive({
-              ...active,
-              notes: e.target.value
-            })} /></AppLabel>{active.status !== 'completed' ? <div className="actions"><AppButton disabled={busy} onClick={() => saveSession()}>Save</AppButton><AppButton className="primary" disabled={busy || !active.results.every(r => r.done)} onClick={() => saveSession(true)}>Finish session</AppButton></div> : <p className="complete">Completed.</p>}<AppButton className="text-button danger" disabled={busy} onClick={() => deleteSession(active)}>Delete session</AppButton></AppCard>}{active.status !== 'completed' && !active.results.every(r => r.done) && <AppButton disabled={busy} onClick={() => saveSession()}>Save progress</AppButton>}</section>}
-  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy||active.status==='completed'} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><div className="flex gap-2 mb-2">
+        })} onDelete={i => deleteExercise(active, i)} session={active} busy={busy} onResult={updateResult} onComplete={checkExercise} undoable={undoable}/>
+   {active.status==='completed'?<div className="flex items-center justify-between gap-2 py-3">
+    <p role="status" className="text-sm font-semibold">Session complete · RPE {active.effort}</p>
+    <AppButton className="primary" onClick={backToOrigin}>Done</AppButton>
+   </div>:<AppCard className="panel">
+    <AppLabel>Session RPE (1–10)<AppInput type="number" min="1" max="10" value={active.effort} onChange={e=>setActive({...active,effort:e.target.value})}/></AppLabel>
+    <AppLabel>Notes<AppTextarea value={active.notes} onChange={e=>setActive({...active,notes:e.target.value})}/></AppLabel>
+    <div className="flex items-center gap-3">
+     <AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton>
+     {active.results.every(r=>r.done)?<AppButton className="primary" disabled={busy} onClick={()=>saveSession(true)}>Finish session</AppButton>:<small className="text-muted-foreground">Last check finishes the session.</small>}
+    </div>
+   </AppCard>}
+  </section>}
+  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><div className="flex gap-2 mb-2">
       {active.climbs.length<200&&<AppButton className="primary" disabled={busy} onClick={()=>{setError('');setClimbingComplete('add');}}>Log climb</AppButton>}
       {active.status==='completed'&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('session');}}>Edit session</AppButton>}
       {active.status!=='completed'&&!!active.climbs.length&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('edit');}}>Edit log ({active.climbs.length})</AppButton>}
-    </div><ClimbingDetails session={active} showType={false}/><AppLabel>Effort (1–10)<AppInput type="number" min="1" max="10" value={active.effort} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,effort:e.target.value}))}/></AppLabel><AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex flex-wrap gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton disabled={busy||Number(active.effort)<1||Number(active.effort)>10} onClick={()=>{const timer=stopTimer(active.timer);cacheTimer(user,active.id,timer);setActive(a=>({...a,timer}));setError('');setClimbingComplete('finish');}}>Complete session</AppButton></div>}</AppCard></section>}
+    </div><ClimbingDetails session={active} showType={false} busy={busy} onToggle={active.status==="in_progress"?checkClimb:undefined}/><AppLabel>Effort (1–10)<AppInput type="number" min="1" max="10" value={active.effort} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,effort:e.target.value}))}/></AppLabel><AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex flex-wrap gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton disabled={busy||Number(active.effort)<1||Number(active.effort)>10} onClick={()=>{const timer=stopTimer(active.timer);cacheTimer(user,active.id,timer);setActive(a=>({...a,timer}));setError('');if(active.climbs.length)saveSession(true,[],active.climbs,timer);else setClimbingComplete('finish');}}>Complete session</AppButton></div>}</AppCard></section>}
   {page==='session'&&climbingComplete&&active?.kind==='climbing'&&<ClimbingCompletion mode={climbingComplete} session={active} busy={busy} error={error} onClose={()=>setClimbingComplete(false)} onComplete={climbingComplete==='finish'?rows=>saveSession(true,[],rows):saveClimbs}/>}
 
   {page==='health'&&<HealthCheck/>}
   {page==='profile'&&<Profile/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedClimb date={dateKey(new Date())} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedClimb date={dateKey(new Date())} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
   {assessmentDraft && <AssessmentDialog record={assessmentDraft} cycles={cycles} cycleId={cycleId} onClose={() => setAssessmentDraft(null)} onChanged={refresh} />}
   </main></div>;
 }

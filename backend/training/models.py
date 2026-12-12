@@ -67,7 +67,9 @@ class Assessment(models.Model):
     notes = models.CharField(max_length=1000, blank=True)
 
 class TrainingGoal(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='training_goals')
+    performance_start = models.DateField(null=True, blank=True)
+    performance_end = models.DateField(null=True, blank=True)
     name = models.CharField(max_length=120)
     date = models.DateField()
 
