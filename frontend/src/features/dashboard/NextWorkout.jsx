@@ -1,3 +1,4 @@
+import {prescriptionSummary} from '../workouts/prescription.js';
 import {AppCard,AppButton} from '../../components/app-ui.jsx';
 import React from 'react';
 import { nextWorkout } from './nextWorkout.js';
@@ -17,5 +18,5 @@ export function NextWorkout({
         month: 'short',
         day: 'numeric',
         year: 'numeric'
-      })}</p><h2>{workout.name}</h2><p className="muted">{workout.minutes} min · {workout.exercises.length} exercises</p><div className="actions"><AppButton className="primary" disabled={busy} onClick={() => onStart(workout)}>{workout.status === 'in_progress' ? 'Resume workout' : 'Start workout'}</AppButton><AppButton disabled={busy} onClick={() => onCalendar(workout.date)}>View in calendar</AppButton></div><ol className="next-exercises">{workout.exercises.map((exercise, index) => <li key={index}><strong>{exercise.name}</strong><p>{exercise.target}</p><ExerciseInfo exercise={exercise} showConfig /></li>)}</ol></AppCard>;
+      })}</p><h2>{workout.name}</h2><p className="muted">{workout.minutes} min · {workout.exercises.length} exercises</p><div className="actions"><AppButton className="primary" disabled={busy} onClick={() => onStart(workout)}>{workout.status === 'in_progress' ? 'Resume workout' : 'Start workout'}</AppButton><AppButton disabled={busy} onClick={() => onCalendar(workout.date)}>View in calendar</AppButton></div><ol className="next-exercises">{workout.exercises.map((exercise, index) => <li key={index}><strong>{exercise.name}</strong><p>{prescriptionSummary(exercise)}</p><ExerciseInfo exercise={exercise} showConfig /></li>)}</ol></AppCard>;
 }

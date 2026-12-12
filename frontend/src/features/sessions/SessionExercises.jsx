@@ -1,3 +1,4 @@
+import {prescriptionSummary} from '../workouts/prescription.js';
 import {ClimbingDetails} from './ClimbingSession.jsx';
 import {activityTypes} from '../workouts/activityTypes.js';
 import {AppButton,Disclosure,AppLabel,AppSelect} from '../../components/app-ui.jsx';
@@ -38,7 +39,7 @@ export function SessionExercises({
             e: exercise,
             i
           }, localIndex) => <li key={exercise.id || i} data-sort-item>
-       <div className="day-exercise-row"><Disclosure><summary>{exercise.name}</summary><p>{exercise.target}</p>{!readOnly&&onWorkouts&&exercise.id&&<AppLabel>Activity<AppSelect disabled={busy} value={exercise.activity||'unclassified'} onChange={e=>onWorkouts(session,{operation:'classify',exercise_id:exercise.id,activity:e.target.value})}>{Object.entries(activityTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</AppSelect></AppLabel>}<ExerciseInfo exercise={exercise} showConfig />{editable && onDelete && <AppButton type="button" className="text-button danger drop-exercise" disabled={busy} onClick={() => onDelete(session, i)}>Drop exercise</AppButton>}</Disclosure>
+       <div className="day-exercise-row"><Disclosure><summary>{exercise.name}</summary><p>{prescriptionSummary(exercise)}</p>{!readOnly&&onWorkouts&&exercise.id&&<AppLabel>Activity<AppSelect disabled={busy} value={exercise.activity||'unclassified'} onChange={e=>onWorkouts(session,{operation:'classify',exercise_id:exercise.id,activity:e.target.value})}>{Object.entries(activityTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</AppSelect></AppLabel>}<ExerciseInfo exercise={exercise} showConfig />{editable && onDelete && <AppButton type="button" className="text-button danger drop-exercise" disabled={busy} onClick={() => onDelete(session, i)}>Drop exercise</AppButton>}</Disclosure>
        {editable && onReorder && <div className="exercise-row-actions"><DragHandle name={exercise.name} index={localIndex} count={indices.length} disabled={busy} onMove={to => onReorder(session, moveItem(session.exercises.map((_, j) => j), i, indices[to].i))} /></div>}</div>
      </li>)}</ul>}
    </section>;

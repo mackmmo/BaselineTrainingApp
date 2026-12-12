@@ -1,3 +1,4 @@
+import {prescriptionSummary} from './prescription.js';
 import {AppButton,AppLabel,AppInput,AppSelect,Disclosure} from '../../components/app-ui.jsx';
 import React, { useState } from 'react';
 import { presets } from './presets.js';
@@ -19,7 +20,7 @@ export function PresetLibrary({
       <p className="eyebrow">{p.group} · {p.minutes} MIN{p.estimated ? ' EST.' : ''}</p><h3>{p.name}</h3>
       <Disclosure><summary>Exercises ({p.exercises.length})</summary>
         {p.equipment && <p className="muted">{p.equipment}</p>}{p.note && <p>{p.note}</p>}
-        <ul>{p.exercises.map(x => <li key={x.name}><strong>{x.name}</strong><small>{x.target}</small><AppButton type="button" aria-label={`Add ${x.name} to workout`} onClick={() => onAdd([x])}>Add exercise</AppButton></li>)}</ul>
+        <ul>{p.exercises.map(x => <li key={x.name}><strong>{x.name}</strong><small>{prescriptionSummary(x)}</small><AppButton type="button" aria-label={`Add ${x.name} to workout`} onClick={() => onAdd([x])}>Add exercise</AppButton></li>)}</ul>
         <p className="preset-source">{p.sourceUrl ? <a href={p.sourceUrl} target="_blank" rel="noreferrer">{p.source}</a> : p.source}</p>
       </Disclosure>
       <AppButton onClick={() => onAdd(p.exercises)}>{p.exercises.length === 1 ? 'Add exercise' : 'Add all'}</AppButton>

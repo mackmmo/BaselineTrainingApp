@@ -61,8 +61,13 @@ class CycleViewSet(OwnedViewSet):
     serializer_class = CycleSerializer
 
 class WorkoutViewSet(OwnedViewSet):
-    queryset = Workout.objects.all()
+    queryset = Workout.objects.select_related('user')
     serializer_class = WorkoutSerializer
+
+    @action(detail=False, methods=['get'])
+    def shared(self, request):
+        workouts = self.queryset.filter(is_shared=True).exclude(user=request.user).order_by('name', 'id')
+        return Response(self.get_serializer(workouts, many=True).data)
 
 class SessionViewSet(OwnedViewSet):
     queryset = Session.objects.all()

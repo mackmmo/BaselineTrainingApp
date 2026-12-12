@@ -12,11 +12,25 @@ class ExerciseConfigSerializer(serializers.Serializer):
     rest_seconds = serializers.FloatField(min_value=0,max_value=99999,allow_null=True,required=False)
     notes = serializers.CharField(max_length=1000,allow_blank=True,required=False)
 
+class ExercisePrescriptionSerializer(serializers.Serializer):
+    sets = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    reps = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    rounds = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    hold_seconds = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    rest_seconds = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    set_rest_seconds = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    duration_minutes = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    weight = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    intensity = serializers.CharField(max_length=80, allow_blank=True, required=False)
+    unit = serializers.ChoiceField(choices=["kg", "lb"], required=False)
+    notes = serializers.CharField(max_length=1000, allow_blank=True, required=False)
+
 class ExerciseSerializer(serializers.Serializer):
     activity = serializers.ChoiceField(choices=ACTIVITIES, required=False)
     config = ExerciseConfigSerializer(required=False)
+    prescription = ExercisePrescriptionSerializer(required=False)
     name = serializers.CharField(max_length=120)
-    target = serializers.CharField(max_length=200)
+    target = serializers.CharField(max_length=2500)
 
 class ResultSerializer(serializers.Serializer):
     done = serializers.BooleanField()
@@ -33,6 +47,7 @@ class CycleSerializer(serializers.ModelSerializer):
         return attrs
 
 class WorkoutSerializer(serializers.ModelSerializer):
+    creator = serializers.CharField(source='user.username', read_only=True)
     exercises = ExerciseSerializer(many=True, allow_empty=False)
     minutes = serializers.IntegerField(min_value=1,max_value=1440)
     class Meta:

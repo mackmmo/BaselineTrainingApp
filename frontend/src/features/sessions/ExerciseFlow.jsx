@@ -1,3 +1,4 @@
+import {prescriptionSummary} from '../workouts/prescription.js';
 import {MoreHorizontal} from 'lucide-react';
 import {Popover,PopoverTrigger,PopoverContent} from '../../components/ui/popover.jsx';
 import {formatTimer} from './workoutTimer.js';
@@ -36,7 +37,7 @@ export function ExerciseFlow({
       <AppCard className="exercise" key={index} as="article">
         <p className="text-xs text-muted-foreground">Exercise {workoutIndex+1} of {workoutExercises.length}</p>
         <h3 className="text-lg font-semibold leading-snug" ref={heading} tabIndex={-1}>{exercise.name}</h3>
-        <p className="text-sm whitespace-pre-wrap">{exercise.target}</p>
+        <p className="text-sm whitespace-pre-wrap">{prescriptionSummary(exercise)}</p>
         <ExerciseInfo exercise={exercise} showConfig />
         <Disclosure><summary className="text-sm">Log result (optional)</summary><AppLabel>Result<AppInput maxLength={200} disabled={busy} placeholder="e.g. 5 × 10s at +10 kg" value={session.results[index]?.actual || ''} onChange={e => onResult(index, 'actual', e.target.value)} /></AppLabel></Disclosure>
         <AppButton className="primary exercise-complete" disabled={busy} onClick={() => onComplete(index)}>Complete</AppButton>
@@ -51,7 +52,7 @@ export function ExerciseFlow({
     {session.results.some(r => r.done) && <Disclosure className="exercise-review" open={finished}>
       <summary>Completed exercises ({session.results.filter(r => r.done).length})</summary>
       {session.exercises.map((x, i) => session.results[i]?.done && <article key={i}>
-        <strong>{i + 1}. {x.name}</strong>{session.timer?.exercise_ms?.[x.id]!=null&&<p className="text-xs text-muted-foreground">{formatTimer(session.timer.exercise_ms[x.id])}</p>}<p className="mono">{x.target}</p>
+        <strong>{i + 1}. {x.name}</strong>{session.timer?.exercise_ms?.[x.id]!=null&&<p className="text-xs text-muted-foreground">{formatTimer(session.timer.exercise_ms[x.id])}</p>}<p className="mono">{prescriptionSummary(x)}</p>
         <ExerciseInfo exercise={x} showConfig />
         <AppLabel>Result<AppInput maxLength={200} disabled={busy || finished} value={session.results[i]?.actual || ''} onChange={e => onResult(i, 'actual', e.target.value)} /></AppLabel>
       </article>)}

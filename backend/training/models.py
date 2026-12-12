@@ -9,6 +9,7 @@ class Cycle(models.Model):
     color = models.CharField(max_length=7, default="#687d52")
 
 class Workout(models.Model):
+    is_shared = models.BooleanField(default=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=120)
     category = models.CharField(max_length=20, choices=[(x,x) for x in ['Strength','Endurance','Technique','Recovery']])
