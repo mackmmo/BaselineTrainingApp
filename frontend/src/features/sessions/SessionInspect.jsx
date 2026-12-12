@@ -23,6 +23,7 @@ export function SessionDetails({session, onEditSession, onDeleteSession, ...prop
       onEditSession(session, {name: data.get('name').trim(), date: data.get('date'), ...(session.kind==='climbing'?{minutes:Number(data.get('hours'))*60+Number(data.get('minutes'))}:{})});
     }}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={props.busy} defaultValue={session.name}/></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={props.busy} defaultValue={session.date}/></AppLabel></div>{session.kind==='climbing'&&<div className="form-row"><AppLabel>Hours<AppInput name="hours" required type="number" min="0" max="24" disabled={props.busy} defaultValue={Math.floor(session.minutes/60)}/></AppLabel><AppLabel>Minutes<AppInput name="minutes" required type="number" min="0" max="59" disabled={props.busy} defaultValue={session.minutes%60}/></AppLabel></div>}<AppButton disabled={props.busy}>Save session</AppButton></form>}
     <SessionExercises session={session} {...props} readOnly={!editing}/>
+    {session.kind==='climbing'&&session.status==='completed'&&props.onBegin&&<AppButton disabled={props.busy} onClick={()=>props.onBegin(session)}>Log climbs</AppButton>}
     {editing && onDeleteSession && <AppButton className="text-button danger" disabled={props.busy} onClick={() => onDeleteSession(session)}>Delete session</AppButton>}
   </>;
 }

@@ -24,7 +24,10 @@ class Workout(models.Model):
 
 class Session(models.Model):
     kind = models.CharField(max_length=10, default='training', choices=[('training','Training'),('climbing','Climbing')])
-    climbing_location = models.CharField(max_length=7, blank=True, choices=[('indoor','Indoor'),('outdoor','Outdoor')])
+    climbing_location = models.CharField(max_length=7, blank=True, choices=[('indoor','Indoor'),('outdoor','Outdoor'),('board','Board')])
+    board_type = models.CharField(max_length=16, blank=True, choices=[
+        ('moon','MoonBoard'), ('tension','Tension Board'), ('kilter','Kilter Board'), ('spray','Home Spray Wall')
+    ])
     climbing_type = models.CharField(max_length=10, blank=True, choices=[(x,x) for x in ['bouldering','rope','sport','trad']])
     climbs = models.JSONField(default=list, blank=True)
 

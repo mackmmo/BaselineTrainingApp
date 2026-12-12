@@ -32,7 +32,7 @@ export function DayActivities({
     let cursor = 0;
     onReorder(all.map(x => visible.includes(x) ? reordered[cursor++].key : x.key));
   }
-  return <div className="day-activity-list" data-sort-list>{inspected&&<SessionInspect session={inspected} onClose={()=>setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>}{visible.map(({
+  return <div className="day-activity-list" data-sort-list>{inspected&&<SessionInspect onBegin={onBegin} session={inspected} onClose={()=>setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>}{visible.map(({
       record: s,
       kind,
       key

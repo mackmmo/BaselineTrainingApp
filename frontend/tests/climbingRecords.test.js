@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import {climbingRecords,gradeRank} from '../src/features/dashboard/climbingRecords.js';
 const session=(id,location,type,climbs,extra={})=>({id,date:'2026-12-11',kind:'climbing',status:'completed',climbing_location:location,climbing_type:type,climbs,...extra});
 const climb=(grade,outcome='redpoint',grade_system='v')=>({grade,outcome,grade_system});
+test('board sends are separate from the gym and each other',()=>{
+ const rows=climbingRecords(['moon','kilter'].map((board_type,index)=>session(index,'board','bouldering',[climb('V'+(index+4))],{board_type})));
+ assert.equal(rows.find(row=>row.label==='MoonBoard').records.send.grade,'V4');
+ assert.equal(rows.find(row=>row.label==='Kilter Board').records.send.grade,'V5');
+ assert.deepEqual(rows[0].records,{});
+});
 test('grade ordering is numerical and supports V modifiers and YDS letters',()=>{
  assert.ok(gradeRank('V10','v')>gradeRank('V9','v'));
  assert.ok(gradeRank('V4+','v')>gradeRank('V4','v'));

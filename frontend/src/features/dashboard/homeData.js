@@ -45,6 +45,7 @@ export function dayActivityTypes(sessions) {
 }
 
 export function sessionActivityTitle(session) {
+ if(session.board_type)return 'Board climbing';
  if(session.kind==='climbing')return {bouldering:'Bouldering',rope:'Route climbing',sport:'Sport climbing',trad:'Trad climbing'}[session.climbing_type]||'Climbing';
  const activities=sessionActivities(session);
  return activities.length?activities.map(activity=>activityTypes[activity]).join(' · '):'No activities';

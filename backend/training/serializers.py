@@ -80,6 +80,8 @@ class WorkoutTimerSerializer(serializers.Serializer):
     running_since = serializers.IntegerField(min_value=0,allow_null=True,required=False,default=None)
     updated_at = serializers.IntegerField(min_value=0,required=False,default=0)
     def validate(self, attrs):
+        if not {'started_at','stopped_at','running_since'} <= attrs.keys():
+            raise serializers.ValidationError('Include all timer timestamps.')
         start, stop, running = attrs['started_at'], attrs['stopped_at'], attrs['running_since']
         if (stop is not None or running is not None) and start is None:
             raise serializers.ValidationError('Timer start is required.')
@@ -103,6 +105,7 @@ class ClimbSerializer(serializers.Serializer):
     outcome = serializers.ChoiceField(choices=['attempted','sent','flash','onsight','redpoint'], default='redpoint')
 
 class SessionSerializer(serializers.ModelSerializer):
+    start_now = serializers.BooleanField(write_only=True, required=False)
     climbs = ClimbSerializer(many=True, required=False, max_length=200)
     check_in = serializers.SerializerMethodField()
     def get_check_in(self, instance):
@@ -188,15 +191,20 @@ class SessionSerializer(serializers.ModelSerializer):
         return value
     def validate(self, attrs):
         kind = attrs.get('kind', getattr(self.instance,'kind','training'))
+        if 'start_now' in attrs and (self.instance or kind != 'climbing'):
+            raise serializers.ValidationError('Start now is only available for new climbing sessions.')
         if kind != 'climbing':
             attrs.pop('minutes', None)  # Training duration is derived from workout snapshots.
         if self.instance and kind != self.instance.kind:
             raise serializers.ValidationError('Session type cannot be changed.')
         location = attrs.get('climbing_location', getattr(self.instance,'climbing_location',''))
+        board = attrs.get('board_type', getattr(self.instance,'board_type',''))
+        if bool(board) != (location == 'board'):
+            raise serializers.ValidationError('Choose a board only for board climbing.')
         climbing_type = attrs.get('climbing_type', getattr(self.instance,'climbing_type',''))
         climbs = attrs.get('climbs', getattr(self.instance,'climbs',[]))
         if kind == 'climbing':
-            if climbing_type not in {'indoor':['bouldering','rope'],'outdoor':['bouldering','sport','trad']}.get(location,[]):
+            if climbing_type not in {'indoor':['bouldering','rope'],'outdoor':['bouldering','sport','trad'],'board':['bouldering']}.get(location,[]):
                 raise serializers.ValidationError('Choose a valid climbing location and type.')
             if any(key in attrs for key in ['delete_exercise','exercise_order']) or attrs.get('results'):
                 raise serializers.ValidationError('Climbing sessions do not contain workout exercises.')

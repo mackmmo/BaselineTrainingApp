@@ -1,4 +1,5 @@
 const groups=[['indoor:bouldering','Indoor bouldering'],['outdoor:bouldering','Outdoor bouldering'],['indoor:rope','Indoor routes'],['outdoor:sport','Outdoor sport'],['outdoor:trad','Outdoor trad']];
+import {boards} from '../sessions/boards.js';
 export function gradeRank(grade,system){
  const text=String(grade||'').trim();
  if(system==='v'){
@@ -17,7 +18,12 @@ export function climbingRecords(sessions){
  const rows=groups.map(([key,label])=>({key,label,records:{}}));
  for(const session of sessions){
   if(session.kind!=='climbing'||session.status!=='completed')continue;
-  const row=rows.find(r=>r.key===`${session.climbing_location}:${session.climbing_type}`);
+  const key=session.board_type?'board:'+session.board_type:`${session.climbing_location}:${session.climbing_type}`;
+  let row=rows.find(r=>r.key===key);
+  if(!row&&boards[session.board_type]){
+   row={key,label:boards[session.board_type],records:{}};
+   rows.push(row);
+  }
   if(!row)continue;
   const system=session.climbing_type==='bouldering'?'v':'yds';
   for(const climb of session.climbs||[]){

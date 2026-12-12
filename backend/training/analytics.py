@@ -47,7 +47,8 @@ def aggregate(user, query):
         if session.kind == 'climbing':
             climbing_count += 1
             # Each completed outing contributes once, regardless of route logs.
-            label = date_key if group in ['day','week','month'] else CLIMBING_LABELS.get(session.climbing_type, 'Climbing')
+            style = session.get_board_type_display() if session.board_type else CLIMBING_LABELS.get(session.climbing_type, 'Climbing')
+            label = date_key if group in ['day','week','month'] else style
             if metric == 'count':
                 add(label, 1)
             elif metric == 'time':

@@ -12,6 +12,39 @@ class ClimbingSessionTests(TestCase):
     def create(self, location='indoor', style='bouldering'):
         return self.client.post('/api/sessions/',{'date':'2026-12-10','kind':'climbing','climbing_location':location,'climbing_type':style},format='json')
 
+    def test_board_planning_and_live_log(self):
+        payload = dict(date='2026-12-10', kind='climbing', climbing_location='board', climbing_type='bouldering')
+        for invalid in [{}, {'board_type':'unknown'}, {'board_type':'moon','climbing_location':'indoor'},
+                        {'board_type':'moon','climbing_type':'rope'}]:
+            self.assertEqual(self.client.post('/api/sessions/', {**payload, **invalid}, format='json').status_code, 400)
+        for board in ('moon','tension','kilter','spray'):
+            planned = self.client.post('/api/sessions/', dict(payload, board_type=board, minutes=75), format='json')
+            self.assertEqual(planned.status_code, 201, planned.data)
+            self.assertEqual(planned.data['status'], 'planned')
+            self.assertEqual(planned.data['board_type'], board)
+            self.assertIsNone(planned.data['timer']['running_since'])
+            self.assertEqual(planned.data['timer']['elapsed_ms'], 0)
+        live = self.client.post('/api/sessions/', dict(payload, board_type='moon', start_now=True), format='json')
+        self.assertEqual(live.status_code, 201, live.data)
+        self.assertEqual(live.data['status'], 'in_progress')
+        self.assertTrue(live.data['timer']['running_since'])
+        url = f"/api/sessions/{live.data['id']}/"
+        problem = dict(name='Test', grade_system='v', grade='V6', outcome='flash')
+        saved = self.client.patch(url, {'climbs':[problem]}, format='json')
+        self.assertEqual(saved.data['timer'], live.data['timer'])
+        self.assertEqual(self.client.patch(url, {'timer':{'elapsed_ms':1800000}}, format='json').status_code, 400)
+        timer = dict(saved.data['timer'], elapsed_ms=1800000, running_since=None,
+                     stopped_at=saved.data['timer']['started_at']+1800000)
+        done = self.client.patch(url, dict(status='completed', effort=6, actual_minutes=30, timer=timer), format='json')
+        self.assertEqual(done.data['climbs'][0]['grade'], 'V6')
+        after = self.client.patch(url, {'climbs':[problem,dict(problem, grade='V7')]}, format='json')
+        self.assertEqual(len(after.data['climbs']), 2)
+        for key in ('timer','status','effort','actual_minutes'):
+            self.assertEqual(after.data[key], done.data[key])
+        stats = self.client.post('/api/analytics/',dict(metric='time',group='activity',end='2026-12-10'),format='json')
+        self.assertEqual(stats.data['data'][0]['label'], 'MoonBoard')
+        self.assertEqual(stats.data['data'][0]['value'], 30)
+
     def test_supported_combinations_have_no_workouts(self):
         for location,styles in [('indoor',['bouldering','rope']),('outdoor',['bouldering','sport','trad'])]:
             for style in styles:
