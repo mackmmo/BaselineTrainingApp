@@ -1,0 +1,28 @@
+import {sessionDuration,formatDuration} from '../../lib/duration.js';
+
+export function historyEntries(sessions,filter='all'){
+ const rows=[];
+ for(const s of sessions){
+  if(s.status!=='completed')continue;
+  const add=(kind,title,detail,workoutId=null)=>{
+   if(filter==='all'||filter===kind)rows.push({kind,title,detail,workoutId,session:s});
+  };
+  add('sessions',s.name,[sessionDuration(s),'RPE '+(s.effort??'—')].join(' · '));
+  if(s.kind==='climbing'){
+   for(const climb of s.climbs||[])add('climbs',climb.name||'Unnamed climb',[climb.grade,...(climb.tags||[])].join(' · '));
+   continue;
+  }
+  for(const block of s.workouts?.length?s.workouts:[s]){
+   const id=block===s?null:block.id;
+   if(!block.dropped)add('workouts',block.name,s.name,id);
+   for(const [index,exercise] of (block.exercises||[]).entries()){
+    const result=block.results?.[index];
+    if(!result?.done)continue;
+    const ms=s.timer?.exercise_ms?.[exercise.id];
+    const elapsed=ms>0?(ms<60000?'<1m':formatDuration(ms/60000))+' elapsed':'';
+    add('exercises',exercise.name,[block.name,result.actual,elapsed].filter(Boolean).join(' · '),block.dropped?null:id);
+   }
+  }
+ }
+ return rows;
+}

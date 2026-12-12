@@ -1,5 +1,7 @@
+import {ClimbingCompletion} from './ClimbingSession.jsx';
+import {sessionDuration} from '../../lib/duration.js';
 import React, {useState} from 'react';
-import {AppButton, AppLabel, AppInput} from '../../components/app-ui.jsx';
+import {AppButton, AppLabel, AppInput, AppTextarea} from '../../components/app-ui.jsx';
 import { SessionExercises } from './SessionExercises.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog.jsx';
 export function SessionInspect({
@@ -24,14 +26,37 @@ export function SessionInspect({
 
 export function SessionDetails({session, onEditSession, onDeleteSession, initialEditing=false, focusedId, ...props}) {
   const [editing, setEditing] = useState(initialEditing);
+  const [saveError,setSaveError]=useState('');
+  const completed=session.status==='completed';
+  async function save(changes){
+    setSaveError('');
+    if(await onEditSession(session,changes))setEditing(false);
+    else setSaveError('Could not save. Check the session details and try again.');
+  }
+  if(editing&&completed&&session.kind==='climbing'&&onEditSession){
+    return <ClimbingCompletion mode="session" session={session} busy={props.busy} error={saveError}
+      onClose={()=>setEditing(false)} onComplete={(climbs,info)=>save({...info,climbs})}
+      onDelete={onDeleteSession&&(()=>onDeleteSession(session))}/>;
+  }
   const canEdit = onEditSession || onDeleteSession || (session.kind !== 'climbing' && (props.onWorkouts || props.onDelete || props.onReorder));
   return <>
     {canEdit && <div className="flex justify-end mb-2"><AppButton type="button" disabled={props.busy} onClick={() => setEditing(value => !value)}>{editing ? 'Done editing' : 'Edit'}</AppButton></div>}
+    {completed&&session.kind!=='climbing'&&(editing&&onEditSession?
+      <form className="space-y-3" onSubmit={event=>{
+        event.preventDefault();
+        const data=new FormData(event.currentTarget);
+        save({effort:Number(data.get('effort')),notes:data.get('notes')});
+      }}>
+        <AppLabel>Session RPE (1–10)<AppInput name="effort" type="number" min="1" max="10" required defaultValue={session.effort}/></AppLabel>
+        <AppLabel>Notes<AppTextarea name="notes" defaultValue={session.notes}/></AppLabel>
+        {saveError&&<p role="alert">{saveError}</p>}
+        <AppButton disabled={props.busy}>Save changes</AppButton>
+      </form>:<div className="text-sm"><p>{sessionDuration(session)} · RPE {session.effort??'—'}</p><p className="whitespace-pre-wrap">{session.notes}</p></div>)}
     {!focusedId && editing && session.status !== 'completed' && onEditSession && <form onSubmit={e => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
-      onEditSession(session, {name: data.get('name').trim(), date: data.get('date'), ...(session.kind==='climbing'?{minutes:Number(data.get('hours'))*60+Number(data.get('minutes'))}:{})});
-    }}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={props.busy} defaultValue={session.name}/></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={props.busy} defaultValue={session.date}/></AppLabel></div>{session.kind==='climbing'&&<div className="form-row"><AppLabel>Hours<AppInput name="hours" required type="number" min="0" max="24" disabled={props.busy} defaultValue={Math.floor(session.minutes/60)}/></AppLabel><AppLabel>Minutes<AppInput name="minutes" required type="number" min="0" max="59" disabled={props.busy} defaultValue={session.minutes%60}/></AppLabel></div>}<AppButton disabled={props.busy}>Save session</AppButton></form>}
+      onEditSession(session, {name: data.get('name').trim(), date: data.get('date'), ...(session.kind==='climbing'&&!session.unplanned?{minutes:Number(data.get('hours'))*60+Number(data.get('minutes'))}:{})});
+    }}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={props.busy} defaultValue={session.name}/></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={props.busy} defaultValue={session.date}/></AppLabel></div>{session.kind==='climbing'&&!session.unplanned&&<div className="form-row"><AppLabel>Hours<AppInput name="hours" required type="number" min="0" max="24" disabled={props.busy} defaultValue={Math.floor(session.minutes/60)}/></AppLabel><AppLabel>Minutes<AppInput name="minutes" required type="number" min="0" max="59" disabled={props.busy} defaultValue={session.minutes%60}/></AppLabel></div>}<AppButton disabled={props.busy}>Save session</AppButton></form>}
     <SessionExercises focusedId={focusedId} session={session} {...props} readOnly={!editing}/>
     {session.kind==='climbing'&&session.status==='completed'&&props.onBegin&&<AppButton disabled={props.busy} onClick={()=>props.onBegin(session)}>Log climbs</AppButton>}
     {!focusedId && editing && onDeleteSession && <AppButton className="text-button danger" disabled={props.busy} onClick={() => onDeleteSession(session)}>Delete session</AppButton>}

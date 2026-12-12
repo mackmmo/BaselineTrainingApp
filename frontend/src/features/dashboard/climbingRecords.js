@@ -1,5 +1,11 @@
-const groups=[['indoor:bouldering','Gym bouldering'],['outdoor:bouldering','Outdoor bouldering'],['indoor:rope','Gym routes'],['outdoor:sport','Outdoor sport'],['outdoor:trad','Outdoor trad']];
 import {boards} from '../sessions/boards.js';
+export const activityGroups={
+ Gym:{'indoor:bouldering':'Gym bouldering','indoor:rope':'Gym routes'},
+ Outdoor:{'outdoor:bouldering':'Outdoor bouldering','outdoor:sport':'Outdoor sport','outdoor:trad':'Outdoor trad'},
+ Boards:Object.fromEntries(Object.entries(boards).map(([key,label])=>['board:'+key,label]))
+};
+export const climbingActivities=Object.assign({},...Object.values(activityGroups));
+export const recordFields={send:'Send',flash:'Flash',onsight:'Onsight'};
 export function gradeRank(grade,system){
  const text=String(grade||'').trim();
  if(system==='v'){
@@ -14,16 +20,12 @@ export function gradeRank(grade,system){
  }
  return null;
 }
-export function climbingRecords(sessions){
- const rows=groups.map(([key,label])=>({key,label,records:{}}));
+export function climbingRecords(sessions,activities=Object.keys(climbingActivities)){
+ const rows=Object.entries(climbingActivities).filter(([key])=>activities.includes(key)).map(([key,label])=>({key,label,records:{}}));
  for(const session of sessions){
   if(session.kind!=='climbing'||session.status!=='completed')continue;
   const key=session.board_type?'board:'+session.board_type:`${session.climbing_location}:${session.climbing_type}`;
-  let row=rows.find(r=>r.key===key);
-  if(!row&&boards[session.board_type]){
-   row={key,label:boards[session.board_type],records:{}};
-   rows.push(row);
-  }
+  const row=rows.find(r=>r.key===key);
   if(!row)continue;
   const system=session.climbing_type==='bouldering'?'v':'yds';
   for(const climb of session.climbs||[]){

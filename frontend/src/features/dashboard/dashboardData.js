@@ -1,4 +1,4 @@
-export const dashboardSections={next:'Next Session',upcoming:'Upcoming sessions',progress:'In progress',sessions:'Sessions completed',time:'Training time',rpe:'Average RPE',goal:'Training goal',prs:'Personal Records',history:'Session history'};
+export const dashboardSections={next:'Next Session',upcoming:'Upcoming sessions',progress:'In progress',sessions:'Sessions completed',time:'Training time',rpe:'Average RPE',goal:'Training goal',prs:'Personal Records',history:'History'};
 export const defaultWidgetWidths={sessions:'third',time:'third',rpe:'third',goal:'half',prs:'half',history:'half',progress:'full'};
 export const defaultDashboard={widths:defaultWidgetWidths,period:'28days',start:null,end:null,order:Object.keys(dashboardSections),visible:Object.keys(dashboardSections)};
 export const dashboardPeriods={week:'This Week',lastweek:'Last Week',month:'Month to Date',year:'This Year','28days':'Last 28 Days',all:'All Time',custom:'Custom Dates'};

@@ -17,7 +17,7 @@ export function RouteTagPicker({tags,onChange,disabled,climbNumber}) {
  return <div className="space-y-2">
   <Popover>
    <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={`Tags for climb ${climbNumber}`}><Tags/>Tags{tags.length>0&&` (${tags.length})`}</Button></PopoverTrigger>
-   <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3 space-y-2">
+   <PopoverContent onOpenAutoFocus={event=>event.preventDefault()} align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3 space-y-2">
     <Input aria-label="Search route tags" placeholder="Search tags" value={search} onChange={event=>setSearch(event.target.value)}/>
     <div role="group" aria-label="Route tags" className="flex flex-wrap content-start gap-1 max-h-56 overflow-y-auto">
      {filtered.map(tag=><Button key={tag} type="button" size="sm" variant={tags.includes(tag)?'default':'outline'} aria-pressed={tags.includes(tag)} disabled={disabled} className="h-7 px-2 text-xs" onClick={()=>toggle(tag)}>{tag}</Button>)}

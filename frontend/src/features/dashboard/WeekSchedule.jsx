@@ -1,12 +1,12 @@
 import React,{useState} from 'react';
 import {Plus,ChevronRight} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
-import {formatDuration,plannedMinutes} from '../../lib/duration.js';
+import {formatDuration,sessionMinutes,sessionDuration} from '../../lib/duration.js';
 import {weekDates,sessionWorkoutNames} from './homeData.js';
 
 export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
  const days=weekDates(today).map(date=>({date,sessions:sessions.filter(s=>s.date===date).sort((a,b)=>(a.position||0)-(b.position||0)||a.id-b.id)}));
- const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+plannedMinutes(s),0));
+ const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
  const [selectedDate,setSelectedDate]=useState(today);
  const selected=days.find(day=>day.date===selectedDate)??days.find(day=>day.date===today);
@@ -18,7 +18,7 @@ export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
   <div className="week-strip-tabs" role="group" aria-label="Days of the week">
     {days.map((day,index)=>{
      const weekday=new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'});
-     const missing=day.sessions.some(s=>plannedMinutes(s)===0);
+     const missing=day.sessions.some(s=>sessionMinutes(s)===0);
      return <Button key={day.date} onClick={()=>setSelectedDate(day.date)} type="button" variant="ghost" className="week-strip-day" aria-label={`${weekday} ${dateLabel(day.date)}, ${day.sessions.length?`${formatDuration(totals[index])}${missing?', some durations not set':''}`:'no sessions'}`} aria-pressed={day===selected} aria-current={day.date===today?'date':undefined}>
       <span className="week-strip-weekday">{weekday}</span>
       <span className="week-strip-ring">
@@ -35,10 +35,9 @@ export function WeekSchedule({sessions,today,busy,onInspect,onPlan}) {
     <Button variant="ghost" size="sm" onClick={()=>onPlan(selected.date)}><Plus/>Add</Button>
    </div>
    {selected.sessions.length?<div className="divide-y">{selected.sessions.map(session=>{
-    const minutes=plannedMinutes(session);
     return <Button key={session.id} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onInspect(session.id)}>
      <span className="min-w-0 break-words">{sessionWorkoutNames(session).join(' · ')}</span>
-     <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{minutes>0&&formatDuration(minutes)}<ChevronRight className="size-4"/></span>
+     <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{session.status==='completed'&&session.effort&&`RPE ${session.effort} · `}{sessionDuration(session)}<ChevronRight className="size-4"/></span>
     </Button>;
    })}</div>:<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
   </div>

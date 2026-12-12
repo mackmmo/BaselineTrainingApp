@@ -12,6 +12,44 @@ class ClimbingSessionTests(TestCase):
     def create(self, location='indoor', style='bouldering'):
         return self.client.post('/api/sessions/',{'date':'2026-12-10','kind':'climbing','climbing_location':location,'climbing_type':style},format='json')
 
+    def test_unplanned_abort_after_reload(self):
+        live = self.client.post('/api/sessions/', dict(date='2026-12-10', kind='climbing',
+            climbing_location='board', climbing_type='bouldering', board_type='kilter', start_now=True), format='json')
+        url = f"/api/sessions/{live.data['id']}/"
+        self.assertTrue(self.client.get(url).data['unplanned'])
+        self.client.force_authenticate(User.objects.create_user('other'))
+        self.assertEqual(self.client.post(url+'abort/').status_code, 404)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(url+'abort/').status_code, 204)
+        self.assertFalse(Session.objects.filter(user=self.user).exists())
+
+    def test_board_suggestions_scoped_and_edits_update_analytics(self):
+        payload = dict(date='2026-12-10', kind='climbing', climbing_location='board', climbing_type='bouldering')
+        def create(board):
+            result = self.client.post('/api/sessions/', dict(payload, board_type=board, start_now=True), format='json')
+            return f"/api/sessions/{result.data['id']}/", result.data['timer']
+        url, timer = create('kilter')
+        problem = dict(name='Big Pull', grade_system='v', grade='V4', tags=['Body Tension','Warmup'], outcome='flash')
+        timer.update(elapsed_ms=901000, running_since=None, stopped_at=timer['started_at']+901000)
+        done = self.client.patch(url, dict(timer=timer, status='completed', actual_minutes=15, effort=5,
+            climbs=[problem,dict(problem,grade='V5')]), format='json')
+        self.assertEqual(done.status_code, 200, done.data)
+        self.assertEqual(self.client.post(url+'abort/').status_code, 400)
+        query='route-names/?q=pULL'
+        self.assertEqual(self.client.get(create('tension')[0]+query).data, [])
+        self.client.force_authenticate(User.objects.create_user('other'))
+        self.assertEqual(self.client.get(create('kilter')[0]+query).data, [])
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(create('kilter')[0]+query).data,
+                         [dict(name='Big Pull', grade='V5', tags=problem['tags'])])
+        edit = self.client.patch(url, dict(effort=7,actual_minutes=15), format='json')
+        self.assertEqual(edit.data['timer']['elapsed_ms'], 901000)
+        self.client.patch(url, dict(actual_minutes=35, climbs=[problem]), format='json')
+        saved = self.client.get(url).data
+        self.assertEqual((saved['effort'],saved['actual_minutes'],saved['climbs'][0]['grade']), (7,35,'V4'))
+        stats = self.client.post('/api/analytics/',dict(metric='time',group='activity',end='2026-12-10'),format='json')
+        self.assertEqual(stats.data['data'][0]['value'], 35)
+
     def test_board_planning_and_live_log(self):
         payload = dict(date='2026-12-10', kind='climbing', climbing_location='board', climbing_type='bouldering')
         for invalid in [{}, {'board_type':'unknown'}, {'board_type':'moon','climbing_location':'indoor'},
@@ -44,6 +82,15 @@ class ClimbingSessionTests(TestCase):
         stats = self.client.post('/api/analytics/',dict(metric='time',group='activity',end='2026-12-10'),format='json')
         self.assertEqual(stats.data['data'][0]['label'], 'MoonBoard')
         self.assertEqual(stats.data['data'][0]['value'], 30)
+        gym = self.create().data
+        self.client.patch(f"/api/sessions/{gym['id']}/",dict(status='completed',effort=3,actual_minutes=60),format='json')
+        for metric, group, expected in [('time','activity',30),('count','activity',1),('sessions','day',1),('rpe','day',6)]:
+            query = dict(metric=metric,group=group,end='2026-12-10',climbingActivities=['board:moon'])
+            result = self.client.post('/api/analytics/',query,format='json')
+            self.assertEqual([row['value'] for row in result.data['data']],[expected])
+        query.update(metric='time',group='activity',climbingActivities=['indoor:bouldering'])
+        result = self.client.post('/api/analytics/',query,format='json')
+        self.assertEqual(result.data['data'][0]['label'],'Gym bouldering')
 
     def test_supported_combinations_have_no_workouts(self):
         for location,styles in [('indoor',['bouldering','rope']),('outdoor',['bouldering','sport','trad'])]:

@@ -38,17 +38,22 @@ export default function App() {
   const [pendingCheckIn,setPendingCheckIn]=useState(null);
   const [climbingComplete,setClimbingComplete]=useState(false);
   const [unplanned,setUnplanned]=useState(false);
+  const [origin,setOrigin]=useState('overview');
+  function backToOrigin(){
+    setPage(origin);setError('');setClimbingComplete(false);
+  }
   function openUnplanned(saved){
+    setOrigin('overview');
     setUnplanned(false);
     setSessions(items=>[...items,saved]);
     cacheTimer(user,saved.id,saved.timer);
     setActive({...saved,effort:5,actual_minutes:''});
     setPage('session');
   }
-  function saveClimbs(climbs){
+  function saveClimbs(climbs,info){
     return run(async()=>{
-      const saved=await api(`sessions/${active.id}/`,'PATCH',{climbs,...(active.status==='in_progress'?{timer:active.timer}:{})});
-      setActive(current=>({...current,climbs:saved.climbs}));
+      const saved=await api(`sessions/${active.id}/`,'PATCH',{climbs,...info,...(active.status==='in_progress'?{timer:active.timer}:{})});
+      setActive(current=>info?saved:{...current,climbs:saved.climbs});
       setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
       setClimbingComplete(false);
     });
@@ -159,16 +164,22 @@ export default function App() {
         actual_minutes: next.actual_minutes ?? '',
         effort: next.effort || 5
       });
+      setOrigin(page);
       setPage('session');
     });
   }
   async function abortSession(session) {
-    if(busy||!(await confirmAction('Abort this session? It will return to planned on the same day. Its recorded time and exercise results will be cleared.')))return;
+    if(busy||!(await confirmAction(session.unplanned?'Cancel this unplanned climb? Its time and logged climbs will be removed.':'Abort this session? It will return to planned on the same day. Its recorded time and exercise results will be cleared.')))return;
     await run(async()=>{
       const saved=await api(`sessions/${session.id}/abort/`,'POST',{});
-      cacheTimer(user,session.id,{...emptyTimer(),...saved.timer});
-      setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
-      setActive(null);setClimbingComplete(false);setPage('overview');
+      if(saved){
+        cacheTimer(user,session.id,{...emptyTimer(),...saved.timer});
+        setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
+      }else{
+        try{localStorage.removeItem(timerKey(user,session.id));}catch{}
+        setSessions(items=>items.filter(item=>item.id!==session.id));
+      }
+      setActive(null);backToOrigin();
       await refresh();
     });
   }
@@ -185,7 +196,7 @@ export default function App() {
         setActive(null);
         if (page === 'session') {
           setSelected(session.date);
-          setPage('calendar');
+          backToOrigin();
         }
       }
       await refresh();
@@ -228,7 +239,7 @@ export default function App() {
       if (finish) {
         setClimbingComplete(false);
         setSelected(saved.date);
-        setPage('overview');
+        backToOrigin();
       }
     });
   }
@@ -277,7 +288,7 @@ export default function App() {
     });
   }
   async function editSession(session, changes) {
-    await run(async () => {
+    return run(async () => {
       await api(`sessions/${session.id}/`, 'PATCH', changes);
       await refresh();
     });
@@ -337,7 +348,7 @@ export default function App() {
                   })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></> : <div className="empty"><p>Select a day to plan a workout, climbing session, or assessment.</p></div>}</div></div></aside></div></>}
   <div hidden={page !== 'planner'}><WorkoutBuilder key={user} workouts={workouts} refresh={refresh} /></div>
   {page==='session'&&active?.status==='in_progress'&&<div className="flex justify-end mb-2"><AppButton variant="ghost" size="sm" disabled={busy} onClick={()=>abortSession(active)}>Abort session</AppButton></div>}
-  {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={() => nav('calendar')}>Back to scheduler</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length}/{active.exercises.length} complete</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy || active.status === 'completed'} onChange={timer => setActive(a => ({
+  {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length}/{active.exercises.length} complete</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy || active.status === 'completed'} onChange={timer => setActive(a => ({
           ...a,
           timer
         }))} /><ExerciseFlow onDrop={id => editSessionWorkouts(active, {
@@ -356,9 +367,10 @@ export default function App() {
               ...active,
               notes: e.target.value
             })} /></AppLabel>{active.status !== 'completed' ? <div className="actions"><AppButton disabled={busy} onClick={() => saveSession()}>Save</AppButton><AppButton className="primary" disabled={busy || !active.results.every(r => r.done)} onClick={() => saveSession(true)}>Finish session</AppButton></div> : <p className="complete">Completed.</p>}<AppButton className="text-button danger" disabled={busy} onClick={() => deleteSession(active)}>Delete session</AppButton></AppCard>}{active.status !== 'completed' && !active.results.every(r => r.done) && <AppButton disabled={busy} onClick={() => saveSession()}>Save progress</AppButton>}</section>}
-  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={()=>nav('calendar')}>Back to scheduler</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy||active.status==='completed'} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><div className="flex gap-2 mb-2">
+  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy||active.status==='completed'} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><div className="flex gap-2 mb-2">
       {active.climbs.length<200&&<AppButton className="primary" disabled={busy} onClick={()=>{setError('');setClimbingComplete('add');}}>Log climb</AppButton>}
-      {!!active.climbs.length&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('edit');}}>Edit log ({active.climbs.length})</AppButton>}
+      {active.status==='completed'&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('session');}}>Edit session</AppButton>}
+      {active.status!=='completed'&&!!active.climbs.length&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('edit');}}>Edit log ({active.climbs.length})</AppButton>}
     </div><ClimbingDetails session={active} showType={false}/><AppLabel>Effort (1–10)<AppInput type="number" min="1" max="10" value={active.effort} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,effort:e.target.value}))}/></AppLabel><AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex flex-wrap gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton disabled={busy||Number(active.effort)<1||Number(active.effort)>10} onClick={()=>{const timer=stopTimer(active.timer);cacheTimer(user,active.id,timer);setActive(a=>({...a,timer}));setError('');setClimbingComplete('finish');}}>Complete session</AppButton></div>}</AppCard></section>}
   {page==='session'&&climbingComplete&&active?.kind==='climbing'&&<ClimbingCompletion mode={climbingComplete} session={active} busy={busy} error={error} onClose={()=>setClimbingComplete(false)} onComplete={climbingComplete==='finish'?rows=>saveSession(true,[],rows):saveClimbs}/>}
 

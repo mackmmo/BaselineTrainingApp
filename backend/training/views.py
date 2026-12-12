@@ -97,7 +97,7 @@ class SessionViewSet(OwnedViewSet):
                 timer = dict(elapsed_ms=0, started_at=now, running_since=now, stopped_at=None, updated_at=now)
             location_label = 'Gym' if location == 'indoor' else location.title()
             name = serializer.validated_data.get('name') or f'{location_label} {style}'
-            serializer.save(user=self.request.user, name=name, category='Climbing',
+            serializer.save(user=self.request.user, name=name, category='Climbing', unplanned=start,
                             minutes=serializer.validated_data.get('minutes',0), exercises=[], results=[],
                             status='in_progress' if start else 'planned', timer=timer,
                             actual_minutes=None, effort=None, climbs=[])
@@ -113,6 +113,31 @@ class SessionViewSet(OwnedViewSet):
             block = snapshot(session, workout)
             project(session, [block])
 
+    @action(detail=True, methods=['get'], url_path='route-names')
+    def route_names(self, request, pk=None):
+        session = self.get_object()
+        if session.kind != 'climbing':
+            raise ApiValidationError('Choose a climbing session.')
+        query = request.query_params.get('q', '').strip().casefold()
+        if not query:
+            return Response([])
+        history = self.get_queryset().filter(
+            kind='climbing', climbing_type=session.climbing_type,
+            climbing_location=session.climbing_location, board_type=session.board_type,
+        ).exclude(climbs=[]).order_by('-date', '-id').values_list('climbs', flat=True)
+        suggestions = {}
+        system = 'v' if session.climbing_type == 'bouldering' else 'yds'
+        for climbs in history.iterator():
+            for row in reversed(climbs):
+                name = row.get('name', '').strip()
+                key = name.casefold()
+                if query not in key or key in suggestions or row.get('grade_system') != system:
+                    continue
+                suggestions[key] = {'name': name, 'grade': row['grade'], 'tags': row.get('tags', [])}
+                if len(suggestions) == 8:
+                    return Response(list(suggestions.values()))
+        return Response(list(suggestions.values()))
+
     @action(detail=True, methods=['post'], url_path='abort')
     def abort(self, request, pk=None):
         from django.db import transaction
@@ -122,6 +147,9 @@ class SessionViewSet(OwnedViewSet):
             if session.status=='completed':
                 raise ApiValidationError('Completed sessions cannot be aborted.')
             if session.status=='in_progress':
+                if session.unplanned:
+                    session.delete()
+                    return Response(status=204)
                 session.status='planned'
                 session.timer={'elapsed_ms':0,'started_at':None,'stopped_at':None,'running_since':None,'updated_at':int(timezone.now().timestamp()*1000)}
                 session.actual_minutes=None

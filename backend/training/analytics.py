@@ -8,7 +8,18 @@ ACTIVITY_LABELS = {'bouldering':'Bouldering','hangboarding':'Hangboarding','stre
 
 CLIMBING_LABELS = {'bouldering':'Bouldering', 'rope':'Rope climbing', 'sport':'Sport climbing', 'trad':'Trad climbing'}
 
+CLIMBING_ACTIVITIES = {
+    'indoor:bouldering': 'Gym bouldering', 'indoor:rope': 'Gym routes',
+    'outdoor:bouldering': 'Outdoor bouldering', 'outdoor:sport': 'Outdoor sport', 'outdoor:trad': 'Outdoor trad',
+    **{'board:' + key: label for key, label in Session._meta.get_field('board_type').choices},
+}
+
+def climbing_selection():
+    return serializers.ListField(child=serializers.ChoiceField(choices=list(CLIMBING_ACTIVITIES)),
+                                 allow_empty=False, max_length=len(CLIMBING_ACTIVITIES), required=False)
+
 class AnalyticsQuery(serializers.Serializer):
+    climbingActivities = climbing_selection()
     metric = serializers.ChoiceField(choices=['time','count','sessions','rpe'])
     group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
     start = serializers.DateField(required=False, allow_null=True, default=None)
@@ -35,7 +46,14 @@ def aggregate(user, query):
     def add(label, amount):
         values[label] += amount
         counts[label] += 1
+    selected = query.get('climbingActivities')
+    if selected:
+        records = records.filter(kind='climbing')
     for session in records:
+        if selected:
+            activity = f'{session.climbing_location}:{session.board_type or session.climbing_type}'
+            if activity not in selected:
+                continue
         session_count += 1
         date_key = bucket(session.date)
         if metric == 'sessions':
@@ -48,6 +66,8 @@ def aggregate(user, query):
             climbing_count += 1
             # Each completed outing contributes once, regardless of route logs.
             style = session.get_board_type_display() if session.board_type else CLIMBING_LABELS.get(session.climbing_type, 'Climbing')
+            if selected:
+                style = CLIMBING_ACTIVITIES[activity]
             label = date_key if group in ['day','week','month'] else style
             if metric == 'count':
                 add(label, 1)

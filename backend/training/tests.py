@@ -378,6 +378,10 @@ class DashboardPreferenceTests(TestCase):
         self.assertIsNone(client.get(url).data)
         order=['next','upcoming','progress','summary','goal','prs','history']
         payload={'period':'custom','start':'2026-12-01','end':'2026-12-09','order':list(reversed(order)),'visible':['summary','history']}
+        payload.update(prActivities=['board:moon'], prFields=['flash'], charts=[
+            dict(id='a',title='Gym',metric='time',group='activity',type='bar',climbingActivities=['indoor:rope'])])
+        for invalid in [{'prActivities':[]}, {'prFields':['invalid']}, {'prActivities':['board:unknown']}]:
+            self.assertEqual(client.put(url,{**payload,**invalid},format='json').status_code,400)
         self.assertEqual(client.put(url,payload,format='json').status_code,200)
         self.assertEqual(client.get(url).data,payload)
         for update in [{'start':'2026-12-10'}, {'order':['next']}, {'visible':['unknown']}, {'visible':['next','next']}]:

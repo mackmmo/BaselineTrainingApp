@@ -1,17 +1,18 @@
+import {RouteName} from './RouteName.jsx';
 import {boards} from './boards.js';
 import {RouteTagPicker,RouteTagList} from './RouteTagPicker.jsx';
-import {formatDuration} from '../../lib/duration.js';
-import {routeGrades,climbOutcomes,outcomeLabel} from './climbingLog.js';
+import {sessionDuration,sessionMinutes} from '../../lib/duration.js';
+import {problemGrades,routeGrades,climbOutcomes,outcomeLabel} from './climbingLog.js';
 import React,{useState} from 'react';
 import {Plus,X} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '../../components/ui/dialog.jsx';
-import {AppLabel,AppInput,AppSelect,AppAlert} from '../../components/app-ui.jsx';
+import {AppLabel,AppInput,AppSelect,AppAlert,AppTextarea} from '../../components/app-ui.jsx';
 import {api} from '../../lib/api.js';
 export const climbingTypes={bouldering:'Bouldering',rope:'Rope climbing',sport:'Sport',trad:'Trad'};
 export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Gym':'Outdoor'} · ${climbingTypes[s.climbing_type]||''}`;
 export function ClimbingDetails({session,showType=true}){
- return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{session.minutes>0&&` · ${formatDuration(session.minutes)}`}</p>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="border-b pb-2 text-sm"><strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
+ return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{sessionMinutes(session)>0&&` · ${sessionDuration(session)}`}{session.effort&&` · RPE ${session.effort}`}</p>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="border-b pb-2 text-sm"><strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{showType&&session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
 }
 export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
  const [hours,setHours]=useState(0),[minutes,setMinutes]=useState(0);
@@ -32,7 +33,7 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
    await onSaved(saved);
   }catch(err){setError(err.message);}finally{setBusy(false);}
  }
- return <form className="space-y-3" onSubmit={submit}>
+ return <form className="climb-form space-y-3" onSubmit={submit}>
   {error&&<AppAlert>{error}</AppAlert>}
   <fieldset disabled={busy} className="space-y-3">
    <div className="form-row">
@@ -55,32 +56,52 @@ export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false}){
  </form>;
 }
 
+function focusHeading(event){
+ event.preventDefault();
+ event.currentTarget.querySelector('h2')?.focus({preventScroll:true});
+}
 export function UnplannedClimb({date,onSaved,onClose}){
  return <Dialog open onOpenChange={open=>{if(!open)onClose();}}>
-  <DialogContent aria-describedby={undefined}>
-   <DialogHeader><DialogTitle>Unplanned Climbing Session</DialogTitle></DialogHeader>
+  <DialogContent onOpenAutoFocus={focusHeading} className="climb-form" aria-describedby={undefined}>
+   <DialogHeader><DialogTitle tabIndex={-1}>Unplanned Climbing Session</DialogTitle></DialogHeader>
    <ClimbingPlanForm immediate date={date} onSaved={onSaved}/>
   </DialogContent>
  </Dialog>;
 }
-export function ClimbingCompletion({session,busy,error,onClose,onComplete,mode}) {
+export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDelete,mode}) {
  const finish=mode==='finish',append=mode==='add';
+ const editing=mode==='session';
+ const [info,setInfo]=useState(()=>({effort:session.effort??'',notes:session.notes||'',actual_minutes:session.actual_minutes||(session.timer?.elapsed_ms?sessionMinutes(session):''),name:session.name}));
+ const grades=session.climbing_type==='bouldering'?problemGrades:routeGrades;
  const previous=session.climbs||[];
  const bouldering=session.climbing_type==='bouldering';
  const system=bouldering?'v':'yds';
  const blank=()=>({name:'',grade:'',grade_system:system,outcome:'redpoint',tags:[]});
- const [rows,setRows]=useState(()=>!append&&previous.length?session.climbs.map(row=>({...row,grade_system:system,grade:row.grade_system===system?row.grade:'',outcome:row.outcome==='sent'?'redpoint':row.outcome})):[blank()]);
+ const [initialRows]=useState(()=>!append&&previous.length?session.climbs.map(row=>({...row,grade_system:system,grade:row.grade_system===system?row.grade:'',outcome:row.outcome==='sent'?'redpoint':row.outcome})):editing?[]:[blank()]);
+ const [rows,setRows]=useState(initialRows);
  const patch=(index,key,value)=>setRows(items=>items.map((row,i)=>i===index?{...row,[key]:value}:row));
  return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
-  <DialogContent className="sm:max-w-xl max-h-[90dvh] overflow-y-auto" aria-describedby="climbing-completion-description">
-   <DialogHeader><DialogTitle>{bouldering?'Problems & grades':'Routes & grades'}</DialogTitle><DialogDescription id="climbing-completion-description">{finish?'Optional · ':''}{climbingLabel(session)}</DialogDescription></DialogHeader>
+  <DialogContent onOpenAutoFocus={focusHeading} className="climb-form sm:max-w-xl max-h-[90dvh] overflow-y-auto" aria-describedby="climbing-completion-description">
+   <DialogHeader><DialogTitle tabIndex={-1}>{editing?'Edit climbing session':bouldering?'Problems & grades':'Routes & grades'}</DialogTitle><DialogDescription id="climbing-completion-description">{finish?'Optional · ':''}{climbingLabel(session)}</DialogDescription></DialogHeader>
    {error&&<AppAlert>{error}</AppAlert>}
-   <form className="space-y-3" onSubmit={e=>{e.preventDefault();onComplete(append?[...previous,...rows]:rows);}}>
+   <form className="space-y-3" onSubmit={e=>{e.preventDefault();onComplete(append?[...previous,...rows]:editing&&rows===initialRows?undefined:rows,editing?{...info,name:info.name.trim(),effort:Number(info.effort),actual_minutes:Number(info.actual_minutes)}:undefined);}}>
     <fieldset disabled={busy} className="space-y-3">
+     {editing&&<>
+      <AppLabel>Session name<AppInput required maxLength={120} value={info.name} onChange={event=>setInfo({...info,name:event.target.value})}/></AppLabel>
+      <div className="grid grid-cols-2 gap-2">
+       <AppLabel>RPE (1–10)<AppInput required type="number" min="1" max="10" value={info.effort} onChange={event=>setInfo({...info,effort:event.target.value})}/></AppLabel>
+       <AppLabel>Actual minutes<AppInput required type="number" min="1" max="1440" value={info.actual_minutes} onChange={event=>setInfo({...info,actual_minutes:event.target.value})}/></AppLabel>
+      </div>
+      <AppLabel>Notes<AppTextarea value={info.notes} onChange={event=>setInfo({...info,notes:event.target.value})}/></AppLabel>
+     </>}
      {rows.map((row,i)=><div key={i} className="rounded border p-3 space-y-3">
-      <div className="flex items-end gap-2"><AppLabel className="flex-1">{bouldering?'Problem':'Route'} (optional)<AppInput maxLength={120} value={row.name} onChange={e=>patch(i,'name',e.target.value)}/></AppLabel><Button type="button" size="icon" variant="ghost" aria-label={`Remove climb ${i+1}`} onClick={()=>setRows(items=>items.filter((_,j)=>j!==i))}><X/></Button></div>
+      <div className="flex items-start gap-2">
+       <RouteName sessionId={session.id} label={bouldering?'Problem':'Route'} value={row.name||''}
+        onChange={name=>patch(i,'name',name)}
+        onSelect={match=>setRows(items=>items.map((item,index)=>index===i?{...item,...match}:item))}/>
+       <Button type="button" size="icon" variant="ghost" aria-label={`Remove climb ${i+1}`} onClick={()=>setRows(items=>items.filter((_,j)=>j!==i))}><X/></Button></div>
       <div>
-       <AppLabel>{bouldering?'V grade':'YDS grade'}{bouldering?<AppInput required maxLength={30} pattern="V(B|[0-9]{1,2})(\+|-)?" placeholder="V4" value={row.grade} onChange={e=>patch(i,'grade',e.target.value.toUpperCase())}/>:<AppSelect required value={row.grade} onChange={e=>patch(i,'grade',e.target.value)}><option value="" disabled>Select grade</option>{routeGrades.map(grade=><option key={grade} value={grade}>{grade}</option>)}</AppSelect>}</AppLabel>
+       <AppLabel>{bouldering?'V grade':'YDS grade'}<AppSelect required={!editing||rows!==initialRows} value={row.grade} onChange={e=>patch(i,'grade',e.target.value)}><option value="" disabled>Select grade</option>{row.grade&&!grades.includes(row.grade)&&<option value={row.grade}>{row.grade}</option>}{grades.map(grade=><option key={grade} value={grade}>{grade}</option>)}</AppSelect></AppLabel>
       </div>
       <div role="group" aria-label={`Outcome for climb ${i+1}`} className="grid grid-cols-4 gap-1">
        {Object.entries(climbOutcomes).map(([value,label])=><Button key={value} type="button" size="sm" variant={row.outcome===value?'default':'outline'} aria-pressed={row.outcome===value} className="px-1 text-xs" onClick={()=>patch(i,'outcome',value)}>{label}</Button>)}
@@ -89,8 +110,9 @@ export function ClimbingCompletion({session,busy,error,onClose,onComplete,mode})
      </div>)}
      <Button type="button" variant="outline" size="sm" disabled={rows.length+(append?previous.length:0)>=200} onClick={()=>setRows(items=>[...items,blank()])}><Plus/>Add climb</Button>
      <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={append&&!rows.length}>{finish?'Save & complete':append?'Save climbs':'Save changes'}</Button>
+      <Button type="submit" disabled={(append&&!rows.length)||(editing&&!info.name.trim())}>{finish?'Save & complete':append?'Save climbs':'Save changes'}</Button>
       {finish&&<Button type="button" variant="outline" onClick={()=>onComplete(undefined)}>{previous.length?'Complete as logged':'Skip & complete'}</Button>}
+      {onDelete&&<Button type="button" variant="ghost" className="text-destructive" onClick={onDelete}>Delete session</Button>}
       <Button type="button" variant="ghost" onClick={onClose}>Back</Button>
      </div>
     </fieldset>

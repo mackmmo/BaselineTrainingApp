@@ -223,6 +223,7 @@
 @layer components { @container widget (max-width:360px){.dashboard-widget .pr-table th,.dashboard-widget .pr-table td{padding:.3rem}.widget-toolbar{flex-wrap:wrap}} }
 
 @layer utilities {
+ @media(max-width:768px){:is(.climb-form,.widget-settings) :is(input,textarea,select),input[aria-label="Search route tags"]{font-size:16px}}
  .week-strip-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;height:auto;padding:0;gap:clamp(3px,1.3vw,12px);background:transparent}
  .week-strip-day[data-slot=button]{display:flex;flex-direction:column;gap:5px;width:100%;height:auto;min-width:0;max-width:76px;justify-self:center;padding:10px 2px 7px;border-radius:999px;background:var(--color-muted);color:var(--color-muted-foreground);border:0;box-shadow:none}
  .week-strip-day[aria-pressed=true][data-slot=button]{background:#dfe9d6;color:#354c2c;box-shadow:none}

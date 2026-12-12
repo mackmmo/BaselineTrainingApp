@@ -28,10 +28,12 @@ test('records separate environments and disciplines and ignore attempts and inco
   session(7,'outdoor','sport',[climb('6c','sent','french')]),
  ]);
  assert.equal(rows[0].records.send.grade,'V10');assert.equal(rows[0].records.flash.grade,'V9');assert.equal(rows[0].records.onsight,undefined);
- assert.equal(rows[1].records.send.grade,'V7');assert.equal(rows[1].records.onsight.grade,'V7');
- assert.equal(rows[2].records.flash.grade,'5.12a');assert.equal(rows[3].records.send.grade,'5.13b');assert.equal(rows[4].records.send.grade,'5.10c');
+ assert.equal(rows[2].records.send.grade,'V7');assert.equal(rows[2].records.onsight.grade,'V7');
+ assert.equal(rows[1].records.flash.grade,'5.12a');assert.equal(rows[3].records.send.grade,'5.13b');assert.equal(rows[4].records.send.grade,'5.10c');
 });
 test('ties retain the earliest achievement and empty categories remain available',()=>{
  const rows=climbingRecords([session(1,'outdoor','bouldering',[climb('V5')]),session(2,'outdoor','bouldering',[climb('V5')],{date:'2026-11-01'})]);
- assert.equal(rows[1].records.send.sessionId,2);assert.deepEqual(rows[0].records,{});assert.equal(climbingRecords([]).length,5);
+ assert.equal(rows[2].records.send.sessionId,2);assert.deepEqual(rows[0].records,{});assert.equal(climbingRecords([]).length,9);
+ const rowsForBoards=climbingRecords([session(3,'board','bouldering',[climb('V8')],{board_type:'moon'})],['board:tension','board:spray']);
+ assert.deepEqual(rowsForBoards.map(row=>row.label),['Tension Board','Home Spray Wall']);
 });

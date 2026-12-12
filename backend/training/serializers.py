@@ -1,4 +1,5 @@
 from .activities import ACTIVITIES
+from .analytics import climbing_selection
 from .route_tags import ROUTE_TAGS
 from rest_framework import serializers
 from .models import Cycle, LibraryExercise, Workout, Session, Assessment, TrainingGoal
@@ -186,7 +187,7 @@ class SessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Session
         exclude = ['user']
-        read_only_fields = ['category','exercises']
+        read_only_fields = ['category','exercises','unplanned']
     def validate_cycle(self, value):
         if value and value.user_id != self.context['request'].user.id:
             raise serializers.ValidationError('Invalid cycle.')
@@ -228,6 +229,11 @@ class SessionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError('Results must match the workout exercises.')
             if attrs.get('status', self.instance.status) == 'completed':
                 timer = attrs.get('timer', self.instance.timer)
+                if (kind == 'climbing' and self.instance.status == 'completed'
+                        and attrs.get('actual_minutes') and attrs['actual_minutes'] != self.instance.actual_minutes
+                        and timer.get('started_at') is not None):
+                    # Analytics reads the timer. Preserve sub-minute precision on unrelated edits.
+                    attrs['timer'] = {**timer, 'elapsed_ms': attrs['actual_minutes'] * 60000}
                 if timer.get('running_since') is not None:
                     raise serializers.ValidationError({'timer':'Stop the timer before completing.'})
                 if len(results) != len(self.instance.exercises) or not all(r['done'] for r in results):
@@ -281,6 +287,7 @@ class TrainingGoalSerializer(serializers.ModelSerializer):
 
 
 class AnalyticsChartSerializer(serializers.Serializer):
+    climbingActivities = climbing_selection()
     measurement = serializers.ChoiceField(choices=['peak_force','ten_second'],required=False)
     hand_display = serializers.ChoiceField(choices=['separate','combined','left','right'],required=False)
     strength_mode = serializers.ChoiceField(choices=['force','relative'],required=False)
@@ -305,6 +312,8 @@ class WidgetPeriodSerializer(serializers.Serializer):
         return attrs
 
 class DashboardSettingsSerializer(serializers.Serializer):
+    prActivities = climbing_selection()
+    prFields = serializers.ListField(child=serializers.ChoiceField(choices=['send','flash','onsight']), allow_empty=False, max_length=3, required=False)
     widgetPeriods = serializers.DictField(child=WidgetPeriodSerializer(), required=False)
     layout = serializers.ListField(child=serializers.CharField(max_length=120), max_length=21, required=False)
     widths = serializers.DictField(child=serializers.ChoiceField(choices=['third','half','full']), required=False)
