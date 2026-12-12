@@ -8,6 +8,12 @@ class Cycle(models.Model):
     end = models.DateField()
     color = models.CharField(max_length=7, default="#687d52")
 
+class LibraryExercise(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    exercise = models.JSONField()
+    is_shared = models.BooleanField(default=False)
+
+
 class Workout(models.Model):
     is_shared = models.BooleanField(default=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

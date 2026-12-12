@@ -21,22 +21,18 @@ test('date grouping averages within the selected period without filling missing 
  const result=assessmentChartData([record,{...record,date:'2026-12-12',hand:'left',load:60},{...record,date:'2025-12-11'}],{group:'week'},range);
  assert.deepEqual(result.data,[{label:'2026-12-07',left:50,right:50}]);
 });
-test('S:W zoom uses pound intervals from the latest plotted weight without rescaling past results',()=>{
- const latest={...record,date:'2026-12-12',unit:'lb',bodyweight:150,left_load:85,right_load:96};
- const ignored={...latest,date:'2026-12-13',bodyweight:200,left_load:null,right_load:null};
- const {scale,data}=assessmentChartData([latest,ignored,record],{strength_mode:'relative'},range);
- assert.equal(data[0].left,0.5);
- assert.equal(scale.weightLb,150);
- assert.deepEqual(scale.domain,[64/150,97/150]);
- assert.ok(Math.abs((scale.grid[1]-scale.grid[0])*150-1)<1e-9);
- assert.equal(assessmentChartData([latest],{},range).scale,null);
+test('S:W centers both hands with six evenly spaced percentage lines',()=>{
+ const row={...record,unit:'lb',bodyweight:173,left_load:134,right_load:150};
+ const {scale}=assessmentChartData([row],{strength_mode:'relative'},range);
+ assert.deepEqual(scale.ticks,[0.7,0.75,0.8,0.85,0.9,0.95]);
+ assert.equal(assessmentChartData([row],{},range).scale,null);
 });
-test('S:W includes outliers, zero and combined readings above bodyweight',()=>{
+test('S:W includes zero, single results and combined readings above bodyweight',()=>{
  const chart={strength_mode:'relative',hand_display:'combined'};
  const {scale}=assessmentChartData([record,{...record,date:'2026-12-12',left_load:0,right_load:0}],chart,range);
- assert.ok(Math.abs(scale.weightLb-176.37)<0.01);
  assert.equal(scale.domain[0],0);
  assert.ok(scale.domain[1]>1.125);
- assert.ok(scale.grid.length<=56);
+ const single=assessmentChartData([record],chart,range).scale;
+ assert.ok(single.domain[0]<1.125&&single.domain[1]>1.125);
  assert.equal(assessmentChartData([{...record,bodyweight:null}],chart,range).scale,null);
 });

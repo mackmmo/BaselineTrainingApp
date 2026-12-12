@@ -47,7 +47,24 @@ function SharedWorkouts({onPick}){
 export function WorkoutBuilder({workouts,refresh}){
  const [draft,setDraft]=useState(newWorkout),[dirty,setDirty]=useState(false),[group,setGroup]=useState('All'),[details,setDetails]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [pickerOpen,setPickerOpen]=useState(false),[libraryOpen,setLibraryOpen]=useState(false),[added,setAdded]=useState(0);
- const visible=library.filter(x=>group==='All'||x.group===group);
+ const [source,setSource]=useState('Presets'),[rows,setRows]=useState(null),[revision,setRevision]=useState(0);
+ const [libraryError,setLibraryError]=useState('');
+ useEffect(()=>{
+  if(source==='Presets')return;
+  let active=true;
+  setRows(null);setLibraryError('');
+  api(source==='Mine'?'exercises/':'exercises/shared/').then(items=>{
+   if(active)setRows(items.map(item=>({...item.exercise,key:item.id,record:item,variant:'@'+item.creator+(source==='Mine'&&item.is_shared?' · Shared':'')})));
+  }).catch(err=>{if(active)setLibraryError(err.message);});
+  return ()=>{active=false;};
+ },[source,revision]);
+ async function saveExercise(exercise,is_shared){
+  const id=details.owned?details.exercise.record.id:null;
+  const {record,key,variant,...payload}=exercise;
+  await api(id?'exercises/'+id+'/':'exercises/',id?'PUT':'POST',{exercise:payload,is_shared});
+  setSource('Mine');setRevision(value=>value+1);
+ }
+ const visible=source!=='Presets'?rows||[]:library.filter(x=>group==='All'||x.group===group);
  function update(patch){setDraft(d=>({...d,...patch}));setDirty(true);setMessage('');}
  async function open(workout,shared=false){
   if(busy)return;
@@ -68,10 +85,11 @@ export function WorkoutBuilder({workouts,refresh}){
  }
  const libraryPanel=<Card className="workout-library-pane gap-0 rounded-lg p-0 shadow-none">
     <div className="workout-pane-heading"><h2>Exercise Library</h2><span className="text-xs text-muted-foreground">{visible.length}</span></div>
-    <div className="px-3 pt-2"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{setLibraryOpen(false);setDetails({exercise:{name:'',target:''},editing:true,creating:true});}}><Plus className="size-3.5"/>Custom exercise</Button></div><div className="workout-filter"><AppLabel>Category<AppSelect value={group} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g}>{g}</option>)}</AppSelect></AppLabel></div>
+    <div className="px-3 pt-2"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{setLibraryOpen(false);setDetails({exercise:{name:'',target:''},editing:true,creating:true});}}><Plus className="size-3.5"/>Custom exercise</Button></div><Tabs className="mx-3 mb-2" value={source} onValueChange={value=>{setRows(null);setSource(value);}}><TabsList className="w-full">{['Presets','Mine','Shared'].map(label=><TabsTrigger key={label} value={label}>{label}</TabsTrigger>)}</TabsList></Tabs>{source==='Presets'&&<div className="workout-filter"><AppLabel>Category<AppSelect value={group} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g}>{g}</option>)}</AppSelect></AppLabel></div>}
+    {source!=='Presets'&&!visible.length&&<p className="workout-empty">{libraryError||(rows?(source==='Mine'?'No saved exercises.':'No shared exercises yet.'):'Loading…')}</p>}
     <ScrollArea className="workout-library-scroll" aria-label="Exercise library">
      <ul className="workout-library-rows">{visible.map(exercise=><li key={exercise.key}>
-      <Button type="button" variant="ghost" className="workout-library-name h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-none px-3 py-2 text-left" onClick={()=>setDetails({exercise})} aria-label={`Inspect ${exercise.name} · ${exercise.variant}`}><span><strong>{exercise.name}</strong><small>{exercise.variant}</small></span></Button>
+      <Button type="button" variant="ghost" className="workout-library-name h-auto min-w-0 flex-1 justify-start whitespace-normal rounded-none px-3 py-2 text-left" onClick={()=>setDetails({exercise,editing:!!exercise.record,owned:source==='Mine',copy:source==='Shared'})} aria-label={`Inspect ${exercise.name} · ${exercise.variant}`}><span><strong>{exercise.name}</strong><small>{exercise.variant}</small></span></Button>
       <Button type="button" size="icon-sm" variant="ghost" disabled={busy} aria-label={`Add ${exercise.name} · ${exercise.variant}`} onClick={()=>add(exercise)}><Plus className="size-4"/></Button>
      </li>)}</ul>
     </ScrollArea>
@@ -121,6 +139,6 @@ export function WorkoutBuilder({workouts,refresh}){
    <div className="desktop-exercise-library">{libraryPanel}</div>
   </div>
   <Dialog open={libraryOpen} onOpenChange={setLibraryOpen}><DialogContent className="exercise-library-dialog flex flex-col gap-0 p-0" aria-describedby={undefined}><DialogHeader className="sr-only"><DialogTitle>Exercise Library</DialogTitle></DialogHeader>{libraryPanel}<div className="flex shrink-0 items-center justify-between border-t p-3"><span role="status" className="text-xs text-muted-foreground">{added?`${added} added · `:''}{draft.exercises.length} in workout</span><Button type="button" size="sm" onClick={()=>setLibraryOpen(false)}>Done</Button></div></DialogContent></Dialog>
-  {details&&<WorkoutDetails exercise={details.exercise} editing={!!details.editing} creating={!!details.creating} index={details.index} count={draft.exercises.length} onClose={()=>setDetails(null)} onSave={exercise=>{if(details.creating)add(exercise);else if(details.editing)update({exercises:draft.exercises.map((x,i)=>i===details.index?exercise:x)});setDetails(null);}}/>}
+  {details&&<WorkoutDetails exercise={details.exercise} editing={!!details.editing} creating={!!details.creating} owned={details.owned} copy={details.copy} onLibrarySave={saveExercise} onClose={()=>setDetails(null)} onSave={(exercise,action)=>{if(action==='add')add(exercise);else if(action==='library')setMessage('Exercise saved.');else if(details.editing)update({exercises:draft.exercises.map((x,i)=>i===details.index?exercise:x)});setDetails(null);}}/>}
  </section>;
 }

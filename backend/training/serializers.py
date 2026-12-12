@@ -1,7 +1,7 @@
 from .activities import ACTIVITIES
 from .route_tags import ROUTE_TAGS
 from rest_framework import serializers
-from .models import Cycle, Workout, Session, Assessment, TrainingGoal
+from .models import Cycle, LibraryExercise, Workout, Session, Assessment, TrainingGoal
 
 class ExerciseConfigSerializer(serializers.Serializer):
     weight = serializers.FloatField(min_value=-99999,max_value=99999,allow_null=True,required=False)
@@ -31,6 +31,21 @@ class ExerciseSerializer(serializers.Serializer):
     prescription = ExercisePrescriptionSerializer(required=False)
     name = serializers.CharField(max_length=120)
     target = serializers.CharField(max_length=2500)
+
+class LibraryExerciseSerializer(serializers.ModelSerializer):
+    creator = serializers.CharField(source='user.username', read_only=True)
+    exercise = ExerciseSerializer()
+
+    class Meta:
+        model = LibraryExercise
+        fields = ['id', 'creator', 'exercise', 'is_shared']
+
+    def validate_exercise(self, value):
+        # PATCH replaces the JSON object, so validate it as a complete exercise.
+        if self.partial:
+            complete = ExerciseSerializer(data=value)
+            complete.is_valid(raise_exception=True)
+        return value
 
 class ResultSerializer(serializers.Serializer):
     done = serializers.BooleanField()
