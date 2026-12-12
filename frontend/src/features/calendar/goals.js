@@ -1,3 +1,9 @@
+export function pickGoalDate({date,end,period,field},day){
+ if(!period)return {date:day,end,field:'date'};
+ if(field==='end'&&day>=date)return {date,end:day,field:'date'};
+ return {date:day,end:field==='date'&&end>=day?end:'',field:'end'};
+}
+
 export function goalsOn(goals,date){
  return goals.filter(g=>g.date===date||(g.performance_start<=date&&date<=g.performance_end));
 }

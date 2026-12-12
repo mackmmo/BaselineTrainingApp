@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {goalMarkers,goalsOn} from '../src/features/calendar/goals.js';
+import {goalMarkers,goalsOn,pickGoalDate} from '../src/features/calendar/goals.js';
 import {overviewMonths} from '../src/features/calendar/cycleOverview.js';
+
+test('selecting a period keeps the goal as its start and supports restarting earlier',()=>{
+ const range={period:true,date:'2026-12-30',field:'end',end:''};
+ const complete=pickGoalDate(range,'2027-01-02');
+ assert.deepEqual(complete,{date:range.date,end:'2027-01-02',field:'date'});
+ assert.equal(pickGoalDate(range,range.date).end,range.date);
+ assert.deepEqual(pickGoalDate(range,'2026-12-29'),{date:'2026-12-29',end:'',field:'end'});
+ assert.equal(pickGoalDate({...complete,period:true},'2027-01-04').end,'');
+});
 
 test('the goal date shows both the target and the first day of performance',()=>{
  const goal={id:1,name:'Trip',date:'2027-01-08',performance_start:'2027-01-08',performance_end:'2027-01-10'};
