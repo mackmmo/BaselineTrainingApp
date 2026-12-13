@@ -6,7 +6,7 @@ import React, { useMemo, useContext, createContext } from 'react';
 import { Calendar, CalendarDayButton } from '../../components/ui/calendar.jsx';
 import { Button } from '../../components/ui/button.jsx';
 import { blocksOnDate, blockColor } from './calendarBlocks.js';
-import { dayActivities } from './dayOrder.js';
+import { dayActivities, dayWorkouts } from './dayOrder.js';
 import { protocols } from '../assessments/Assessments.jsx';
 const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const CalendarData = createContext(null);
@@ -24,7 +24,10 @@ function TrainingDay({
   const milestones=goalsOn(goals,key);
   const targets=milestones.filter(g=>g.date===key);
   const periods=milestones.filter(g=>g.performance_start<=key&&key<=g.performance_end);
-  const items = dayActivities(sessions, assessments, key),
+  const items = dayActivities(sessions, assessments, key).flatMap(item =>
+    item.kind==='assessment' ? [item] : dayWorkouts(item.record).map(workout=>({
+      kind:'workout', key:item.key+'-'+workout.id, record:workout
+    }))),
     blocks = blocksOnDate(cycles, key);
   return <CalendarDayButton day={day} modifiers={modifiers} {...props} className="training-day min-w-0 aspect-auto h-20 md:h-24 items-stretch justify-start gap-1 p-1 [&>span]:text-xs [&>span]:opacity-100" aria-label={[props['aria-label'],...targets.map(g=>'Goal '+g.name),...periods.map(g=>'Performance '+g.name)].filter(Boolean).join(', ')} title={[...targets.map(g=>'Goal · '+g.name),...periods.map(g=>'Performance · '+g.name),...items.map(x => x.kind === 'assessment' ? `Assessment: ${protocols[x.record.protocol]}` : x.record.name)].join(' · ')}>
   <span className="training-day-number flex items-center justify-between">{day.date.getDate()}{!!targets.length&&<Flag aria-hidden="true" className="size-3 fill-amber-400 text-amber-700"/>}</span>

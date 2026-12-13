@@ -1,11 +1,10 @@
-import {daySessions,dayWorkouts,shiftWeek} from '../calendar/dayOrder.js';
-import {reviewedTimes} from '../sessions/exerciseTiming.js';
+import {daySessions,workoutRows,shiftWeek} from '../calendar/dayOrder.js';
 import {DayGoals} from '../calendar/Goals.jsx';
 import {goalsOn} from '../calendar/goals.js';
 import React,{useState} from 'react';
 import {Plus,ChevronRight,ChevronLeft} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
-import {formatDuration,sessionMinutes,sessionDuration} from '../../lib/duration.js';
+import {formatDuration,sessionMinutes} from '../../lib/duration.js';
 import {weekDates} from './homeData.js';
 
 export function WeekSchedule({sessions,goals,onGoal,today,busy,onDay}) {
@@ -14,6 +13,7 @@ export function WeekSchedule({sessions,goals,onGoal,today,busy,onDay}) {
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
  const selected=days.find(day=>day.date===selectedDate);
+ const rows=workoutRows(selected.sessions);
  const selectedTotal=totals[days.indexOf(selected)];
  const dayLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
  const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
@@ -48,22 +48,12 @@ export function WeekSchedule({sessions,goals,onGoal,today,busy,onDay}) {
     <Button variant="ghost" size="sm" onClick={()=>onDay(selected.date,null,true)}><Plus/>Add</Button>
    </div>
    <DayGoals goals={goals} date={selected.date} onEdit={onGoal}/>
-   {selected.sessions.length?<div className="divide-y">{selected.sessions.map((session,index)=>{
-    const rows=dayWorkouts(session);
-    const times=reviewedTimes(session);
-    return <div key={session.id}>
-     {selected.sessions.length>1&&<p className="pt-2 text-xs font-medium text-muted-foreground">Session {index+1}</p>}
-     {rows.map(workout=>{
-      const ms=workout.exercises?.reduce((sum,e)=>sum+(times[e.id]||0),0);
-      const duration=rows.length===1?sessionDuration(session):session.status==='completed'?(ms?formatDuration(ms/60000):''):workout.minutes?formatDuration(workout.minutes):'';
-      return <Button key={workout.id??'legacy'} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onDay(selected.date,{id:session.id,workoutId:workout.id})}>
-       <span className="min-w-0 break-words">{workout.name}</span>
-       <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{duration}<ChevronRight className="size-4"/></span>
-      </Button>;
-     })}
-     {!rows.length&&<Button variant="ghost" onClick={()=>onDay(selected.date,{id:session.id})}>No workouts</Button>}
-    </div>;
-   })}</div>:!goalsOn(goals,selected.date).length&&<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
+   {selected.sessions.length&&!rows.length?<Button variant="ghost" onClick={()=>onDay(selected.date)}>View day</Button>:rows.length?<div className="divide-y">{rows.map(({record,workout,key,duration,number})=>
+    <Button key={key} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onDay(selected.date,{id:record.id,workoutId:workout.id})}>
+     <span className="min-w-0 break-words">{rows.length>1&&<span className="block text-xs font-normal text-muted-foreground">Workout {number}</span>}{workout.name}</span>
+     <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{duration}<ChevronRight className="size-4"/></span>
+    </Button>
+   )}</div>:!goalsOn(goals,selected.date).length&&<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
   </div>
  </section>;
 }

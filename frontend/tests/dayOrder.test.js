@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek} from '../src/features/calendar/dayOrder.js';
+import {daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
 
 test('mixed day ordering keeps session and assessment IDs distinct and respects saved positions', () => {
   const sessions = [{id:1,date:'2026-12-09',position:2}, {id:2,date:'2026-12-10',position:0}];
@@ -29,4 +29,17 @@ test('weekly workout rows keep their IDs and exclude dropped workouts',()=>{
   const workouts=[{id:1,name:'Pulls'},{id:2,dropped:true},{id:3,name:'Pulls'}];
   assert.deepEqual(dayWorkouts({workouts}).map(w=>w.id),[1,3]);
   assert.equal(dayWorkouts({kind:'climbing',name:'Limit',workouts:[]})[0].name,'Limit');
+});
+
+test('one day numbers workouts across stored records without counting tests or dropped blocks',()=>{
+ const date='2026-12-12';
+ const training={date,id:1,status:'completed',actual_minutes:20,
+  timer:{elapsed_ms:1200000,exercise_ms:{a:900000,b:300000}},
+  workouts:[{id:1,name:'Block Pulls',exercises:[{id:'a'}]},{id:2,dropped:true},
+            {id:3,name:'Power',exercises:[{id:'b'}]}]};
+ const climb={date,id:2,kind:'climbing',status:'completed',name:'TB2',actual_minutes:142};
+ const rows=workoutRows(daySessions([climb,training],date));
+ assert.deepEqual(rows.map(r=>[r.number,r.workout.name,r.duration,r.exerciseCount]),
+   [[1,'Block Pulls','15m',1],[2,'Power','5m',1],[3,'TB2','2h 22m',null]]);
+ assert.deepEqual(rows.map(r=>[r.record.id,r.workout.id]),[[1,1],[1,3],[2,null]]);
 });

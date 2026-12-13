@@ -1,3 +1,6 @@
+import {formatDuration,sessionDuration} from '../../lib/duration.js';
+import {reviewedTimes} from '../sessions/exerciseTiming.js';
+
 export function dayActivities(sessions, assessments, date) {
   return [...sessions.map(record => ({record, kind:'session', key:`session-${record.id}`})),
     ...assessments.map(record => ({record, kind:'assessment', key:`assessment-${record.id}`}))]
@@ -28,4 +31,23 @@ export function shiftWeek(date,delta) {
   const d=new Date(date+'T12:00:00Z');
   d.setUTCDate(d.getUTCDate()+7*delta);
   return d.toISOString().slice(0,10);
+}
+
+// A stored record owns timing and edits, but may contribute several workout rows.
+export function workoutRows(records) {
+  let number=0;
+  return records.flatMap(record=>{
+    const times=reviewedTimes(record);
+    return dayWorkouts(record).map(workout=>{
+      const exercises=workout.exercises??record.exercises??[];
+      const elapsed=exercises.reduce((sum,e)=>sum+(times[e.id]||0),0);
+      let duration;
+      if(!(record.workouts?.length>1)) duration=sessionDuration(record);
+      else if(record.status==='completed') duration=elapsed?formatDuration(elapsed/60000):'';
+      else duration=workout.minutes?formatDuration(workout.minutes):'';
+      return {record,workout,number:++number,duration,
+        exerciseCount:record.kind==='climbing'?null:exercises.length,
+        key:record.id+'-'+(workout.id??'legacy')};
+    });
+  });
 }
