@@ -312,6 +312,29 @@ class DayOrderingTests(TestCase):
         self.assertEqual(self.session.position,1)
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.put('/api/day-order/',payload,format='json').status_code,400)
+    def test_workouts_interleave_with_climbing_and_assessment(self):
+        from .models import SessionWorkout
+        from .session_structure import blocks_for
+        first = blocks_for(self.session)[0]
+        last = SessionWorkout.objects.create(session=self.session, name='Lock offs', position=1,
+            exercises=[{'name':'Lock off','id':'lock','target':'8s'}], results=[{'done':True,'actual':'8s'}])
+        climb = Session.objects.create(user=self.user, date=self.session.date, kind='climbing',
+            name='Wall Crawl', minutes=2)
+        items = [f'workout-{last.id}', f'session-{climb.id}', f'assessment-{self.assessment.id}', f'workout-{first.id}']
+        def save(keys):
+            return self.client.put('/api/day-order/',{'date':self.session.date,'items':keys},format='json')
+        self.assertEqual(save(items).status_code,200)
+        self.assertEqual(save(items[:-1]).status_code,400)
+        self.assertEqual(save(items+[items[0]]).status_code,400)
+        data=self.client.get(f'/api/sessions/{self.session.id}/').data
+        self.assertEqual([(b['id'],b['day_position']) for b in data['workouts']],[(last.id,0),(first.id,3)])
+        self.assertEqual([r['actual'] for r in data['results']],['8s','10kg',''])
+        climb.refresh_from_db()
+        self.assessment.refresh_from_db()
+        self.assertEqual((climb.position,self.assessment.position),(1,2))
+        self.client.force_authenticate(self.other)
+        self.assertEqual(save(items).status_code,400)
+
     def test_exercise_reorder_preserves_results_and_configuration(self):
         url = f'/api/sessions/{self.session.id}/'
         response = self.client.patch(url,{'exercise_order':[1,0]},format='json')

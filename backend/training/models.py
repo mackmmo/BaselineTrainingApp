@@ -79,6 +79,7 @@ class TrainingGoal(models.Model):
 
 
 class SessionWorkout(models.Model):
+    day_position = models.PositiveIntegerField(null=True, blank=True)
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='workout_blocks')
     source = models.ForeignKey(Workout, null=True, blank=True, on_delete=models.SET_NULL)
     position = models.PositiveIntegerField(default=0)

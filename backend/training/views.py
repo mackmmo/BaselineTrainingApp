@@ -225,7 +225,11 @@ class SessionViewSet(OwnedViewSet):
                 if type(workout_id) is not int:
                     raise ApiValidationError('Select a workout.')
                 workout = get_object_or_404(Workout, pk=workout_id, user=request.user)
-                blocks.append(snapshot(session, workout, len(blocks)))
+                added = snapshot(session, workout, len(blocks))
+                if any(b.day_position is not None for b in blocks):
+                    added.day_position = max(b.day_position or 0 for b in blocks) + 1
+                    added.save(update_fields=['day_position'])
+                blocks.append(added)
             elif operation == 'edit_exercise':
                 from .serializers import ExerciseSerializer
                 block = next((b for b in blocks if b.id == request.data.get('id') and not b.dropped), None)
@@ -284,12 +288,44 @@ def day_order(request):
         raise ApiValidationError('Include each day activity exactly once.')
     with transaction.atomic():
         records = {f'{kind}-{obj.id}': obj for kind, model in [('session', Session), ('assessment', Assessment)] for obj in model.objects.select_for_update().filter(user=request.user, date=day)}
+        # Older clients submit grouped session IDs. New clients submit one key
+        # per visible workout, plus climbing, assessments and empty sessions.
+        from .models import SessionWorkout
+        from .session_structure import project
+        sessions = [obj for obj in records.values() if isinstance(obj, Session) and obj.kind != 'climbing']
+        by_session = {s.id: [] for s in sessions}
+        for block in SessionWorkout.objects.select_for_update().filter(session_id__in=by_session.keys()):
+            if not block.dropped:
+                by_session[block.session_id].append(block)
+        legacy = set(items) == set(records)
+        if not legacy:
+            for session_id, blocks in by_session.items():
+                if blocks:
+                    records.pop(f'session-{session_id}')
+                    records.update({f'workout-{block.id}': block for block in blocks})
         if set(items) != set(records):
             raise ApiValidationError('The day changed. Refresh and try again.')
-        for position, key in enumerate(items):
-            obj = records[key]
-            obj.position = position
-            obj.save(update_fields=['position'])
+        positions = {key: i for i, key in enumerate(items)}
+        for key, obj in records.items():
+            if not isinstance(obj, SessionWorkout):
+                obj.position = positions[key]
+                obj.save(update_fields=['position'])
+        for session in sessions:
+            blocks = by_session[session.id]
+            if not blocks:
+                continue
+            if legacy:
+                SessionWorkout.objects.filter(session=session).update(day_position=None)
+                continue
+            ordered = sorted(blocks, key=lambda b: positions[f'workout-{b.id}'])
+            for index, block in enumerate(ordered):
+                block.day_position = positions[f'workout-{block.id}']
+                block.position = index
+            SessionWorkout.objects.bulk_update(ordered, ['day_position', 'position'])
+            session.position = ordered[0].day_position
+            session.save(update_fields=['position'])
+            if ordered != blocks:
+                project(session, ordered)
     return Response({'saved': True})
 
 

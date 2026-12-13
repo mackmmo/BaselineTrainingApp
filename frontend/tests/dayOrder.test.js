@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
+import {scheduleItems, reorderedKeys, daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
 
 test('mixed day ordering keeps session and assessment IDs distinct and respects saved positions', () => {
   const sessions = [{id:1,date:'2026-12-09',position:2}, {id:2,date:'2026-12-10',position:0}];
@@ -42,4 +42,17 @@ test('one day numbers workouts across stored records without counting tests or d
  assert.deepEqual(rows.map(r=>[r.number,r.workout.name,r.duration,r.exerciseCount]),
    [[1,'Block Pulls','15m',1],[2,'Power','5m',1],[3,'TB2','2h 22m',null]]);
  assert.deepEqual(rows.map(r=>[r.record.id,r.workout.id]),[[1,1],[1,3],[2,null]]);
+});
+
+test('a climb and assessment can split workouts without moving hidden cycle items',()=>{
+ const date='2026-12-13';
+ const sessions=[{id:1,date,cycle:1,workouts:[
+  {id:10,name:'Warmup',day_position:0},{id:11,name:'Lock offs',day_position:3},
+  {id:12,dropped:true}]},{id:2,date,cycle:1,kind:'climbing',name:'Wall crawl',position:2}];
+ const assessments=[{id:1,cycle:2,date,position:1}];
+ const items=scheduleItems(sessions,assessments,date);
+ assert.deepEqual(items.map(i=>i.key),['workout-10','assessment-1','session-2','workout-11']);
+ assert.deepEqual(reorderedKeys(items,items.filter(i=>i.record.cycle===1),2,0),
+  ['workout-11','assessment-1','workout-10','session-2']);
+ assert.deepEqual(reorderedKeys(items,items,1,3),['workout-10','session-2','workout-11','assessment-1']);
 });

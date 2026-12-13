@@ -24,7 +24,6 @@ import { HomeDashboard } from '../features/dashboard/HomeDashboard.jsx';
 import { AssessmentDialog } from '../features/assessments/AssessmentDialog.jsx';
 import { WorkoutTimer } from '../features/sessions/WorkoutTimer.jsx';
 import { DayActivities } from '../features/calendar/DayActivities.jsx';
-import { dayActivities } from '../features/calendar/dayOrder.js';
 import { ExerciseFlow } from '../features/sessions/ExerciseFlow.jsx';
 import { emptyTimer, readTimer, cacheTimer, startTimer, stopTimer, timerMinutes, timerKey } from '../features/sessions/workoutTimer.js';
 import { ExerciseInfo } from '../features/workouts/ExerciseInfo.jsx';
@@ -404,6 +403,12 @@ export default function App() {
     });
     await refresh();
   });
+  function reorderDay(date,items) {
+    return run(async()=>{
+      await api('day-order/','PUT',{date,items});
+      await refresh();
+    });
+  }
   function renderDay(date,focus=null) {
     const home=page==='overview';
     const dayCycles=!home&&cycle?[cycle]:cycles;
@@ -422,13 +427,7 @@ export default function App() {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();
                     });
-                  }} onReorder={items => run(async () => {
-                    await api('day-order/', 'PUT', {
-                      date,
-                      items
-                    });
-                    await refresh();
-                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></>}</>;
+                  }} onReorder={reorderDay} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></>}</>;
   }
   const notice = error && <AppAlert>{error}</AppAlert>;
   if (user === undefined) return <main className="loading">{notice || 'Loading…'}</main>;
@@ -497,7 +496,7 @@ export default function App() {
   {page==='profile'&&<Profile/>}
   {mediumPlan&&<ChooseMedium session={mediumPlan} error={error} onClose={()=>{setError('');setMediumPlan(null);}} onBegin={data=>begin(mediumPlan,false,data)}/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!homeDay||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onDay={(date,focus,add=false)=>{setHomeDay({date,focus});setPlanning(add);setError('');}} />
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!homeDay||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard onDayOrder={reorderDay} goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onDay={(date,focus,add=false)=>{setHomeDay({date,focus});setPlanning(add);setError('');}} />
     {homeDay&&<Dialog open onOpenChange={open=>{if(!open){setHomeDay(null);setPlanning(false);}}}>
       <DialogContent className="grid-cols-1 sm:max-w-xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6" aria-describedby={undefined}
        onOpenAutoFocus={event=>{

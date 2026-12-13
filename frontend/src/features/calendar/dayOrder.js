@@ -51,3 +51,20 @@ export function workoutRows(records) {
     });
   });
 }
+
+// Expand storage groups before sorting so another activity can sit between workouts.
+export function scheduleItems(sessions,assessments,date) {
+  return dayActivities(sessions,assessments,date).flatMap(item=>{
+    if(item.kind==='assessment') return [item];
+    const rows=workoutRows([item.record]);
+    if(!rows.length) return [item];
+    return rows.map(row=>({...row,kind:'workout',
+      key:row.workout.id==null?item.key:'workout-'+row.workout.id}));
+  }).sort((a,b)=>(a.workout?.day_position??a.record.position??0)-(b.workout?.day_position??b.record.position??0));
+}
+
+export function reorderedKeys(all,visible,index,to) {
+  const reordered=moveItem(visible,index,to);
+  let cursor=0;
+  return all.map(item=>visible.includes(item)?reordered[cursor++].key:item.key);
+}
