@@ -1,3 +1,4 @@
+import {SessionEffort} from './SessionEffort.jsx';
 import {CompletionBubble} from './CompletionBubble.jsx';
 import {climbChecks,intervals} from './checklist.js';
 import {formatTimer} from './workoutTimer.js';
@@ -72,21 +73,24 @@ function focusHeading(event){
 export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDelete,mode}) {
  const finish=mode==='finish',append=mode==='add';
  const editing=mode==='session';
- const [info,setInfo]=useState(()=>({effort:session.effort??'',notes:session.notes||'',actual_minutes:session.actual_minutes||(session.timer?.elapsed_ms?sessionMinutes(session):''),name:session.name}));
+ const [info,setInfo]=useState(()=>({effort:finish?null:session.effort??'',notes:session.notes||'',actual_minutes:session.actual_minutes||(session.timer?.elapsed_ms?sessionMinutes(session):''),name:session.name}));
  const grades=session.climbing_type==='bouldering'?problemGrades:routeGrades;
  const previous=session.climbs||[];
  const bouldering=session.climbing_type==='bouldering';
  const system=bouldering?'v':'yds';
  const blank=()=>({name:'',grade:'',grade_system:system,outcome:'redpoint',tags:[]});
- const [initialRows]=useState(()=>!append&&previous.length?session.climbs.map(row=>({...row,grade_system:system,grade:row.grade_system===system?row.grade:'',outcome:row.outcome==='sent'?'redpoint':row.outcome})):editing?[]:[blank()]);
+ const [initialRows]=useState(()=>!append&&previous.length?session.climbs.map(row=>({...row,grade_system:system,grade:row.grade_system===system?row.grade:'',outcome:row.outcome==='sent'?'redpoint':row.outcome})):editing||finish?[]:[blank()]);
  const [rows,setRows]=useState(initialRows);
  const patch=(index,key,value)=>setRows(items=>items.map((row,i)=>i===index?{...row,[key]:value}:row));
  return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
   <DialogContent onOpenAutoFocus={focusHeading} className="climb-form sm:max-w-xl max-h-[90dvh] overflow-y-auto" aria-describedby="climbing-completion-description">
-   <DialogHeader><DialogTitle tabIndex={-1}>{editing?'Edit climbing session':bouldering?'Problems & grades':'Routes & grades'}</DialogTitle><DialogDescription id="climbing-completion-description">{finish?'Optional · ':''}{climbingLabel(session)}</DialogDescription></DialogHeader>
+   <DialogHeader><DialogTitle tabIndex={-1}>{editing?'Edit climbing session':finish?'Session RPE':bouldering?'Problems & grades':'Routes & grades'}</DialogTitle><DialogDescription id="climbing-completion-description">{climbingLabel(session)}</DialogDescription></DialogHeader>
    {error&&<AppAlert>{error}</AppAlert>}
-   <form className="space-y-3" onSubmit={e=>{e.preventDefault();onComplete(append?[...previous,...rows]:editing&&rows===initialRows?undefined:rows,editing?{...info,name:info.name.trim(),effort:Number(info.effort),actual_minutes:Number(info.actual_minutes)}:undefined);}}>
+   <form className="space-y-3" onSubmit={e=>{e.preventDefault();onComplete(append?[...previous,...rows]:editing&&rows===initialRows?undefined:rows,editing?{...info,name:info.name.trim(),effort:Number(info.effort),actual_minutes:Number(info.actual_minutes)}:finish?{effort:info.effort}:undefined);}}>
     <fieldset disabled={busy} className="space-y-3">
+     {finish&&<>
+      <SessionEffort value={info.effort} onChange={effort=>setInfo({...info,effort})}/>
+     </>}
      {editing&&<>
       <AppLabel>Session name<AppInput required maxLength={120} value={info.name} onChange={event=>setInfo({...info,name:event.target.value})}/></AppLabel>
       <div className="grid grid-cols-2 gap-2">
@@ -111,8 +115,7 @@ export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDele
      </div>)}
      <Button type="button" variant="outline" size="sm" disabled={rows.length+(append?previous.length:0)>=200} onClick={()=>setRows(items=>[...items,blank()])}><Plus/>Add climb</Button>
      <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={(append&&!rows.length)||(editing&&!info.name.trim())}>{finish?'Save & complete':append?'Save climbs':'Save changes'}</Button>
-      {finish&&<Button type="button" variant="outline" onClick={()=>onComplete(undefined)}>{previous.length?'Complete as logged':'Skip & complete'}</Button>}
+      <Button type="submit" disabled={(finish&&!info.effort)||(append&&!rows.length)||(editing&&!info.name.trim())}>{finish?'Finish session':append?'Save climbs':'Save changes'}</Button>
       {onDelete&&<Button type="button" variant="ghost" className="text-destructive" onClick={onDelete}>Delete session</Button>}
       <Button type="button" variant="ghost" onClick={onClose}>Back</Button>
      </div>
