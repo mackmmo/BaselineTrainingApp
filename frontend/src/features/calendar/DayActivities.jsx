@@ -34,7 +34,12 @@ export function DayActivities({
     onReorder(all.map(x => visible.includes(x) ? reordered[cursor++].key : x.key));
   }
   if(!visible.length)return hasGoals?null:<p className="py-4 text-sm text-muted-foreground">Nothing scheduled.</p>;
-  return <div className="divide-y" data-sort-list>{inspected&&<SessionInspect onEditSession={onEditSession} onDeleteSession={onDelete} onBegin={onBegin} session={inspected} onClose={()=>setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>}{visible.map(({
+  return <div className="divide-y" data-sort-list>{inspected&&<SessionInspect onEditSession={onEditSession} onDeleteSession={onDelete} onBegin={onBegin}
+      onStart={!futurePlan(inspected,today)&&inspected.status!=='completed'?()=>{
+       setInspectId(null);
+       onBegin(inspected);
+      }:undefined}
+      session={inspected} onClose={()=>setInspectId(null)} busy={busy} onReorder={onExerciseOrder} onDelete={onDeleteExercise} workouts={workouts} onWorkouts={onWorkouts}/>}{visible.map(({
       record: s,
       kind,
       key
@@ -43,9 +48,9 @@ export function DayActivities({
     {kind==='session'?<>
      <AppButton variant="ghost" className="h-auto flex-1 min-w-0 flex-col items-start gap-1 px-1 whitespace-normal text-left" onClick={()=>setInspectId(s.id)}>
       <strong className="max-w-full break-words">{s.kind==='climbing'?s.name:s.workouts?.filter(w=>!w.dropped).map(w=>w.name).join(' · ')||s.name}</strong>
-      <small className="font-normal text-muted-foreground">{sessionDuration(s)}{s.kind!=='climbing'&&' · '+s.exercises.length+' exercises'}{s.status==='completed'&&' · Completed'}</small>
+      <small className="font-normal text-muted-foreground">{sessionDuration(s)}{s.kind!=='climbing'&&' · '+s.exercises.length+(s.exercises.length===1?' exercise':' exercises')}{s.status==='completed'&&' · Completed'}{s.status==='in_progress'&&' · In progress'}</small>
      </AppButton>
-     {!futurePlan(s,today)&&<AppButton disabled={busy||s.kind!=='climbing'&&s.status==='planned'&&!s.exercises.length} onClick={()=>onBegin(s)}>{s.status==='completed'?'Results':s.status==='in_progress'?'Resume':'Begin'}</AppButton>}
+     {s.status==='completed'&&<AppButton disabled={busy} onClick={()=>onBegin(s)}>Results</AppButton>}
     </>:<div className="min-w-0 flex-1">
       <Disclosure className="day-assessment-details"><summary>{protocols[s.protocol]} · {measurements[s.measurement] || 'Custom'}</summary>
         <p>{s.edge_mm} mm · {s.grip} · {hands[s.hand]}{s.duration_seconds ? ` · ${s.duration_seconds}s` : ''}</p>

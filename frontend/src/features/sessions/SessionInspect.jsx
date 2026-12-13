@@ -1,3 +1,4 @@
+import {ClimbingPlanForm} from './ClimbingPlanForm.jsx';
 import {recordedMs,splitTotal,reviewedTimes} from './exerciseTiming.js';
 import {emptyTimer} from './workoutTimer.js';
 import {ClimbingCompletion} from './ClimbingSession.jsx';
@@ -38,6 +39,14 @@ export function SessionDetails({session, onEditSession, onDeleteSession, initial
     if(await onEditSession(session,changes))setEditing(false);
     else setSaveError('Could not save. Check the session details and try again.');
   }
+  if(editing&&session.status==='planned'&&session.kind==='climbing'&&onEditSession){
+    return <div className="space-y-2">
+      {saveError&&<p role="alert">{saveError}</p>}
+      <ClimbingPlanForm session={session} onSaved={save}/>
+      <AppButton variant="ghost" disabled={props.busy} onClick={()=>setEditing(false)}>Cancel</AppButton>
+      {onDeleteSession&&<AppButton variant="ghost" disabled={props.busy} onClick={()=>onDeleteSession(session)}>Delete session</AppButton>}
+    </div>;
+  }
   if(editing&&completed&&session.kind==='climbing'&&onEditSession){
     return <ClimbingCompletion mode="session" session={session} busy={props.busy} error={saveError}
       onClose={()=>setEditing(false)} onComplete={(climbs,info)=>save({...info,climbs})}
@@ -45,7 +54,12 @@ export function SessionDetails({session, onEditSession, onDeleteSession, initial
   }
   const canEdit = onEditSession || onDeleteSession || (session.kind !== 'climbing' && (props.onWorkouts || props.onDelete || props.onReorder));
   return <>
-    {canEdit && <div className="flex justify-end mb-2"><AppButton type="button" disabled={props.busy} onClick={() => setEditing(value => !value)}>{editing ? 'Done editing' : 'Edit'}</AppButton></div>}
+    {(canEdit||props.onStart)&&<div className="mb-2 flex justify-end gap-2">
+      {canEdit&&<AppButton type="button" disabled={props.busy} onClick={() => setEditing(value => !value)}>{editing ? 'Done editing' : 'Edit'}</AppButton>}
+      {!editing&&props.onStart&&<AppButton type="button" className="primary" disabled={props.busy||(session.kind!=='climbing'&&session.status==='planned'&&!session.exercises.length)} onClick={props.onStart}>
+       {session.status==='in_progress'?'Resume':'Begin'}
+      </AppButton>}
+    </div>}
     {completed&&session.kind!=='climbing'&&(editing&&onEditSession?
       <form className="space-y-3" onSubmit={event=>{
         event.preventDefault();

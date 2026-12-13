@@ -3,24 +3,24 @@ import {formatDuration} from '../../lib/duration.js';
 import React, {useState} from 'react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '../../components/ui/tabs.jsx';
 import {AppButton,AppLabel,AppSelect,AppAlert} from '../../components/app-ui.jsx';
-import {ClimbingPlanForm} from '../sessions/ClimbingSession.jsx';
+import {ClimbingPlanForm} from '../sessions/ClimbingPlanForm.jsx';
 import {api} from '../../lib/api.js';
 
 export function UnplannedSession({date,workouts,onSaved,onNewWorkout,onClose}){
  const [busy,setBusy]=useState(false);
  return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
-  <DialogContent className="climb-form" aria-describedby={undefined} onOpenAutoFocus={e=>{e.preventDefault();e.currentTarget.querySelector('h2')?.focus();}}>
+  <DialogContent className="climb-form max-h-[92dvh] overflow-y-auto" aria-describedby={undefined} onOpenAutoFocus={e=>{e.preventDefault();e.currentTarget.querySelector('h2')?.focus();}}>
    <DialogHeader><DialogTitle tabIndex={-1}>Unplanned session</DialogTitle></DialogHeader>
    <DayPlanner immediate date={date} workouts={workouts} onSaved={onSaved} onNewWorkout={onNewWorkout} onBusy={setBusy}/>
   </DialogContent>
  </Dialog>;
 }
 
-export function DayPlanner({date,cycleId,workouts,onSaved,onAssessment,onNewWorkout,sessions=[],immediate=false,onBusy}) {
+export function DayPlanner({date,cycleId,workouts,onSaved,onAssessment,onNewWorkout,sessions=[],immediate=false,onBusy,initialScope=''}) {
  const [destination,setDestination]=useState('');
  const targets=sessions.filter(s=>s.date===date&&s.kind!=='climbing'&&s.status==='planned');
  const target=targets.find(s=>String(s.id)===destination);
- const [type,setType]=useState('workout'),[workout,setWorkout]=useState('');
+ const [type,setType]=useState(initialScope?'climbing':'workout'),[workout,setWorkout]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const available=immediate?workouts.filter(w=>w.exercises?.length):workouts;
  const selected=available.find(w=>String(w.id)===workout);
@@ -41,7 +41,7 @@ export function DayPlanner({date,cycleId,workouts,onSaved,onAssessment,onNewWork
     {immediate&&selected&&<p className="text-sm text-muted-foreground">{formatDuration(selected.minutes)} · {selected.exercises.length} {selected.exercises.length===1?'exercise':'exercises'}</p>}
     <div className="flex flex-wrap gap-2"><AppButton className={immediate?'primary':''} disabled={busy||!selected} type="submit">{immediate?'Begin':target?'Add to session':'Schedule workout'}</AppButton><AppButton type="button" variant="ghost" disabled={busy} onClick={onNewWorkout}>Create workout</AppButton></div>
    </form></TabsContent>
-   <TabsContent value="climbing"><ClimbingPlanForm immediate={immediate} onBusy={saving} date={date} cycleId={cycleId} onSaved={onSaved}/></TabsContent>
+   <TabsContent value="climbing"><ClimbingPlanForm initialScope={initialScope} immediate={immediate} onBusy={saving} date={date} cycleId={cycleId} onSaved={onSaved}/></TabsContent>
    {!immediate&&<TabsContent value="assessment"><AppButton onClick={()=>onAssessment({date,status:'planned',cycle:cycleId?Number(cycleId):null})}>Schedule assessment</AppButton></TabsContent>}
   </Tabs>
   {error&&<AppAlert>{error}</AppAlert>}

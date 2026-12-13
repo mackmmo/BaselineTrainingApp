@@ -23,6 +23,10 @@ class Workout(models.Model):
     exercises = models.JSONField(default=list)
 
 class Session(models.Model):
+    climbing_scope = models.CharField(max_length=40, blank=True)
+    scope_name = models.CharField(max_length=120, blank=True)
+    scope_params = models.JSONField(default=dict, blank=True)
+    load_previous = models.BooleanField(default=False)
     unplanned = models.BooleanField(default=False)
     kind = models.CharField(max_length=10, default='training', choices=[('training','Training'),('climbing','Climbing')])
     climbing_location = models.CharField(max_length=7, blank=True, choices=[('indoor','Indoor'),('outdoor','Outdoor'),('board','Board')])

@@ -12,6 +12,75 @@ class ClimbingSessionTests(TestCase):
     def create(self, location='indoor', style='bouldering'):
         return self.client.post('/api/sessions/',{'date':'2026-12-10','kind':'climbing','climbing_location':location,'climbing_type':style},format='json')
 
+    def test_archive_scopes(self):
+        for scope,activity,rest in [('4x4','bouldering',120),('doubles','rope',900)]:
+            params=dict(rounds=2,rest=rest)
+            if scope=='4x4':
+                params['climbs']=4
+            plan=dict(kind='climbing',date='2026-12-13',climbing_scope=scope,scope_params=params,minutes=60)
+            saved=self.client.post('/api/sessions/',plan,format='json')
+            self.assertEqual(saved.status_code,201,saved.data)
+            self.assertEqual(saved.data['climbing_type'],activity)
+            self.assertEqual(saved.data['scope_params'],params)
+            plan['climbing_type']='rope' if activity=='bouldering' else 'bouldering'
+            self.assertEqual(self.client.post('/api/sessions/',plan,format='json').status_code,400)
+
+    def test_standalone_warmups(self):
+        for scope, style, low, high in [
+            ('rope-warmup','rope','5.7','5.10a'),
+            ('boulder-warmup','bouldering','V1','V4'),
+            ('wall-crawl','bouldering','VB','V0'),
+            ('wall-crawl','rope','5.6','5.8')
+        ]:
+            params=dict(grade_from=low,grade_to=high,rest=60)
+            if scope=='wall-crawl':
+                params.update(rounds=2,round_seconds=50,intensity='7/10')
+            plan=dict(kind='climbing',date='2026-12-13',climbing_scope=scope,
+                      climbing_type=style,scope_params=params,minutes=20)
+            saved=self.client.post('/api/sessions/',plan,format='json')
+            self.assertEqual(saved.status_code,201,saved.data)
+            self.assertEqual(saved.data['scope_params'],params)
+            self.assertEqual(saved.data['minutes'],3 if scope=='wall-crawl' else 20)
+            params.update(grade_from=high,grade_to=low)
+            self.assertEqual(self.client.post('/api/sessions/',plan,format='json').status_code,400)
+
+    def test_scope_before_medium(self):
+        plan = dict(kind='climbing',date='2026-12-13',climbing_scope='limit',
+                    scope_params=dict(target_grade='V9',time_duration_at_limit=45,rest_between_limit_attempts=180),
+                    load_previous=True,minutes=60)
+        post = lambda **kw: self.client.post('/api/sessions/',{**plan,**kw},format='json')
+        self.assertEqual(post(start_now=True).status_code,400)
+        self.assertEqual(post(climbing_type='rope').status_code,400)
+        self.assertEqual(post(scope_params={'climbs':0}).status_code,400)
+        row=post().data
+        self.assertEqual(row['climbing_type'],'bouldering')
+        self.assertEqual(row['climbing_location'],'')
+        url=f"/api/sessions/{row['id']}/"
+        self.assertEqual(self.client.patch(url,{'status':'in_progress'},format='json').status_code,400)
+        setup=dict(status='in_progress',climbing_location='board',board_type='kilter')
+        live=self.client.patch(url,setup,format='json').data
+        self.assertEqual(live['scope_params'],plan['scope_params'])
+        self.assertEqual(live['minutes'],45)
+        self.assertEqual(post(scope_params={'target_grade':'5.12a'}).status_code,400)
+        self.assertEqual(live['climbs'],[])
+        self.assertEqual(post(**setup,start_now=True).data['scope_name'],'Limit bouldering')
+
+    def test_custom_scope_snapshot_and_privacy(self):
+        exercise=dict(activity='route_climbing',name='Long routes',target='3 routes',
+                      scoped=True,scope_params={'climbs':3})
+        row=self.client.post('/api/exercises/',{'exercise':exercise},format='json').data
+        plan=dict(kind='climbing',date='2026-12-13',climbing_scope=f"custom:{row['id']}")
+        saved=self.client.post('/api/sessions/',plan,format='json').data
+        self.assertEqual(saved['scope_params'],{'climbs':3})
+        self.assertEqual(saved['climbing_type'],'rope')
+        self.client.force_authenticate(User.objects.create_user('different-climber'))
+        self.assertEqual(self.client.post('/api/sessions/',plan,format='json').status_code,400)
+        self.client.force_authenticate(self.user)
+        self.client.delete(f"/api/exercises/{row['id']}/")
+        patch=dict(climbing_type='sport',climbing_location='outdoor',status='in_progress')
+        live=self.client.patch(f"/api/sessions/{saved['id']}/",patch,format='json').data
+        self.assertEqual(live['scope_name'],'Long routes')
+
     def test_climb_check_round_trip_and_undo(self):
         session = self.create().data
         url = f"/api/sessions/{session['id']}/"

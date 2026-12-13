@@ -98,10 +98,10 @@ class SessionViewSet(OwnedViewSet):
         if serializer.validated_data.get('kind') == 'climbing':
             if self.request.data.get('workout_id') is not None:
                 raise ApiValidationError('Climbing sessions do not use a workout template.')
-            location=serializer.validated_data['climbing_location']
+            location=serializer.validated_data.get('climbing_location','')
             style=serializer.validated_data['climbing_type']
             location_label = 'Gym' if location == 'indoor' else location.title()
-            name = serializer.validated_data.get('name') or f'{location_label} {style}'
+            name = serializer.validated_data.get('name') or serializer.validated_data.get('scope_name') or f'{location_label} {style}'.strip()
             serializer.save(user=self.request.user, name=name, category='Climbing',
                             minutes=serializer.validated_data.get('minutes',0), exercises=[], results=[],
                             climbs=[], **state)

@@ -1,3 +1,5 @@
+import {ChooseMedium} from '../features/sessions/ClimbingPlanForm.jsx';
+import {previousClimbs} from '../features/sessions/climbingScopes.js';
 import {FinishSession} from '../features/sessions/SessionEffort.jsx';
 import {GoalDialog,DayGoals} from '../features/calendar/Goals.jsx';
 import {goalsOn} from '../features/calendar/goals.js';
@@ -121,11 +123,11 @@ export default function App() {
       setSelected(dateKey(new Date(month.getFullYear(),month.getMonth(),1)));
     }
     setCalendarView('month');
-    setPlanning(tab==='day');
+    setPlanning(tab==='limit'?'limit':tab==='day');
     setRangeAnchor(null);
     setCycleRange(null);
     setCycleMode('manage');
-    setCalendarTab(tab);
+    setCalendarTab(tab==='limit'?'day':tab);
     setMobileDetail(true);
   }
   function changeView(view){
@@ -200,10 +202,14 @@ export default function App() {
   const completed = shown.filter(s => s.status === 'completed');
   const minutes = completed.reduce((n, s) => n + (s.actual_minutes || 0), 0);
 
-  async function begin(s,checkInDone=false) {
+  const [mediumPlan,setMediumPlan]=useState(null);
+  async function begin(s,checkInDone=false,setup=null) {
     await run(async () => {
       const date=dateKey(new Date());
       if(futurePlan(s,date))throw new Error('This session is scheduled for '+s.date+'. Move it to today to begin.');
+      if(s.kind==='climbing'&&s.status==='planned'&&!s.climbing_location&&!setup){
+        setMediumPlan(s);return;
+      }
       if(!checkInDone&&s.status==='planned'&&s.kind!=='climbing'){
         const check=await api(`sessions/${s.id}/check-in/?date=${date}`);
         if(check.due){setPendingCheckIn({session:s,...check});return;}
@@ -219,6 +225,7 @@ export default function App() {
       }
       setUndoable(false);
       const next = s.status !== 'completed' ? await api(`sessions/${s.id}/`, 'PATCH', {
+        ...setup,
         status: 'in_progress',
         timer
       }) : s;
@@ -234,6 +241,7 @@ export default function App() {
         })),
         actual_minutes: next.actual_minutes ?? ''
       });
+      setMediumPlan(null);
       setOrigin(page);
       setPage('session');
     });
@@ -429,7 +437,7 @@ export default function App() {
                 }} />}<div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2><div className="selected-blocks">{blocksOnDate(cycle ? [cycle] : cycles, selected).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
                       }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
- <DayPlanner key={selected+':'+cycleId} sessions={shown} date={selected} cycleId={cycleId} workouts={workouts}
+ <DayPlanner key={selected+':'+cycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={shown} date={selected} cycleId={cycleId} workouts={workouts}
  onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
  <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Plan session</AppButton>
  <AppButton onClick={()=>setGoalDraft({date:selected})}>Add goal</AppButton></div>
@@ -472,10 +480,11 @@ export default function App() {
       {active.status!=='completed'&&!!active.climbs.length&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('edit');}}>Edit log ({active.climbs.length})</AppButton>}
     </div><ClimbingDetails session={active} showType={false} busy={busy} onToggle={active.status==="in_progress"?checkClimb:undefined}/>{active.status==='completed'&&<p>RPE {active.effort}</p>}<AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex flex-wrap gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton className="primary" disabled={busy} onClick={()=>requestRating()}>Complete session</AppButton></div>}</AppCard></section>}
   {page==='session'&&ratingOpen&&active&&<FinishSession busy={busy} error={error} onClose={()=>setRatingOpen(false)} onFinish={rating=>saveSession(true,active.results,undefined,active.timer,rating)}/>}
-  {page==='session'&&climbingComplete&&active?.kind==='climbing'&&<ClimbingCompletion mode={climbingComplete} session={active} busy={busy} error={error} onClose={()=>setClimbingComplete(false)} onComplete={climbingComplete==='finish'?(rows,info)=>saveSession(true,[],rows,active.timer,info.effort):saveClimbs}/>}
+  {page==='session'&&climbingComplete&&active?.kind==='climbing'&&<ClimbingCompletion previousList={active.load_previous?previousClimbs(sessions,active):[]} mode={climbingComplete} session={active} busy={busy} error={error} onClose={()=>setClimbingComplete(false)} onComplete={climbingComplete==='finish'?(rows,info)=>saveSession(true,[],rows,active.timer,info.effort):saveClimbs}/>}
 
   {page==='health'&&<HealthCheck/>}
   {page==='profile'&&<Profile/>}
+  {mediumPlan&&<ChooseMedium session={mediumPlan} error={error} onClose={()=>{setError('');setMediumPlan(null);}} onBegin={data=>begin(mediumPlan,false,data)}/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
   {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
   {goalDraft&&<GoalDialog goal={goalDraft} onClose={()=>setGoalDraft(null)} onSaved={saveGoal}/>}

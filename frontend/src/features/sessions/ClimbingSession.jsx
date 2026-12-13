@@ -1,5 +1,6 @@
 import {SessionEffort} from './SessionEffort.jsx';
 import {CompletionBubble} from './CompletionBubble.jsx';
+import {WallCrawlTimer} from './WorkoutTimer.jsx';
 import {climbChecks,intervals} from './checklist.js';
 import {formatTimer} from './workoutTimer.js';
 import {RouteName} from './RouteName.jsx';
@@ -12,65 +13,22 @@ import {Plus,X} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '../../components/ui/dialog.jsx';
 import {AppLabel,AppInput,AppSelect,AppAlert,AppTextarea} from '../../components/app-ui.jsx';
-import {api} from '../../lib/api.js';
+import {scopeSummary} from './climbingScopes.js';
 export const climbingTypes={bouldering:'Bouldering',rope:'Rope climbing',sport:'Sport',trad:'Trad'};
-export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Gym':'Outdoor'} · ${climbingTypes[s.climbing_type]||''}`;
+export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Gym':s.climbing_location==='outdoor'?'Outdoor':'Location undecided'} · ${climbingTypes[s.climbing_type]||''}`;
 export function ClimbingDetails({session,showType=true,onToggle,busy}){
  const times=intervals(climbChecks(session.climbs||[]));
- return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{sessionMinutes(session)>0&&` · ${sessionDuration(session)}`}{session.effort&&` · RPE ${session.effort}`}</p>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="flex items-start border-b pb-2 text-sm">
+ return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{sessionMinutes(session)>0&&` · ${sessionDuration(session)}`}{session.effort&&` · RPE ${session.effort}`}</p>}{session.scope_name&&<div className="rounded-md bg-muted px-3 py-2 text-sm">{showType&&session.name!==session.scope_name&&<strong className="block">{session.scope_name}</strong>}{scopeSummary(session.climbing_type,session.scope_params)}</div>}{onToggle&&session.climbing_scope==='wall-crawl'&&<WallCrawlTimer key={session.id} session={session} disabled={busy}/>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="flex items-start border-b pb-2 text-sm">
  {onToggle&&<CompletionBubble name={r.name||r.grade+' climb '+(i+1)} checked={!!r.check} disabled={busy} onToggle={()=>onToggle(i)}/>}
  <div className="min-w-0 flex-1 break-words pt-2">
  {r.check&&<small className="float-right tabular-nums text-muted-foreground">{formatTimer(times[i])} elapsed</small>}
  <strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></div></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{showType&&session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
 }
-export function ClimbingPlanForm({date,cycleId,onSaved,immediate=false,onBusy}){
- const [hours,setHours]=useState(0),[minutes,setMinutes]=useState(0);
- const [location,setLocation]=useState('indoor'),[style,setStyle]=useState('bouldering');
- const [board,setBoard]=useState('moon'),[name,setName]=useState('');
- const [busy,setBusy]=useState(false),[error,setError]=useState('');
- const isBoard=location==='board';
- async function submit(event){
-  event.preventDefault();
-  if(busy)return;
-  setBusy(true);onBusy?.(true);setError('');
-  try{
-   const fallback=isBoard?boards[board]:(location==='indoor'?'Gym ':'Outdoor ')+climbingTypes[style].toLowerCase();
-   const saved=await api('sessions/','POST',{
-    name:name.trim()||fallback,date,kind:'climbing',climbing_location:location,climbing_type:style,
-    board_type:isBoard?board:'',cycle:cycleId?Number(cycleId):null,
-    ...(immediate?{start_now:true}:{minutes:Number(hours)*60+Number(minutes)})
-   });
-   await onSaved(saved);
-  }catch(err){setError(err.message);}finally{setBusy(false);onBusy?.(false);}
- }
- return <form className="climb-form space-y-3" onSubmit={submit}>
-  {error&&<AppAlert>{error}</AppAlert>}
-  <fieldset disabled={busy} className="space-y-3">
-   <div className="form-row">
-    <AppLabel>Location<AppSelect value={location} onChange={event=>{setLocation(event.target.value);setStyle('bouldering');}}>
-     <option value="indoor">Gym</option><option value="outdoor">Outdoor</option><option value="board">Board</option>
-    </AppSelect></AppLabel>
-    {isBoard?<AppLabel>Board type<AppSelect value={board} onChange={event=>setBoard(event.target.value)}>
-     {Object.entries(boards).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-    </AppSelect></AppLabel>:<AppLabel>Climbing type<AppSelect value={style} onChange={event=>setStyle(event.target.value)}>
-     {(location==='indoor'?['bouldering','rope']:['bouldering','sport','trad']).map(type=><option key={type} value={type}>{climbingTypes[type]}</option>)}
-    </AppSelect></AppLabel>}
-   </div>
-   <AppLabel>Name (optional)<AppInput maxLength={120} value={name} onChange={event=>setName(event.target.value)}/></AppLabel>
-   {!immediate&&<div className="grid grid-cols-2 gap-2">
-    <AppLabel>Hours<AppInput required type="number" min="0" max="24" value={hours} onChange={event=>setHours(event.target.value)}/></AppLabel>
-    <AppLabel>Minutes<AppInput required type="number" min={Number(hours)>0?0:1} max={Number(hours)===24?0:59} value={minutes} onChange={event=>setMinutes(event.target.value)}/></AppLabel>
-   </div>}
-   <Button disabled={busy} type="submit">{immediate?'Begin':'Schedule climbing'}</Button>
-  </fieldset>
- </form>;
-}
-
 function focusHeading(event){
  event.preventDefault();
  event.currentTarget.querySelector('h2')?.focus({preventScroll:true});
 }
-export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDelete,mode}) {
+export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDelete,mode,previousList=[]}) {
  const finish=mode==='finish',append=mode==='add';
  const editing=mode==='session';
  const [info,setInfo]=useState(()=>({effort:finish?null:session.effort??'',notes:session.notes||'',actual_minutes:session.actual_minutes||(session.timer?.elapsed_ms?sessionMinutes(session):''),name:session.name}));
@@ -99,6 +57,17 @@ export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDele
       </div>
       <AppLabel>Notes<AppTextarea value={info.notes} onChange={event=>setInfo({...info,notes:event.target.value})}/></AppLabel>
      </>}
+     {append&&session.load_previous&&<div className="space-y-1">
+      <AppLabel>Previous {bouldering?'problems':'routes'}{session.scope_name?' · '+session.scope_name:''}
+       <AppSelect value="" disabled={!previousList.length||rows.length+previous.length>=200} onChange={e=>{
+        const item=previousList[Number(e.target.value)];
+        setRows(items=>[...items.filter(row=>row.name||row.grade||row.tags?.length),{...blank(),...item,outcome:'attempted'}]);
+       }}>
+        <option disabled value="">{previousList.length?'Select to log':'No matching climbs yet'}</option>
+        {previousList.map((item,i)=><option key={i} value={i}>{item.name} · {item.grade}</option>)}
+       </AppSelect>
+      </AppLabel>
+     </div>}
      {rows.map((row,i)=><div key={i} className="rounded border p-3 space-y-3">
       <div className="flex items-start gap-2">
        <RouteName sessionId={session.id} label={bouldering?'Problem':'Route'} value={row.name||''}

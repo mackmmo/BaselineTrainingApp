@@ -26,12 +26,49 @@ class ExercisePrescriptionSerializer(serializers.Serializer):
     unit = serializers.ChoiceField(choices=["kg", "lb"], required=False)
     notes = serializers.CharField(max_length=1000, allow_blank=True, required=False)
 
+BUILTIN_SCOPES = {
+    '4x4': ('4x4', 'bouldering'),
+    'doubles': ('Doubles', 'rope'),
+    'limit': ('Limit bouldering', 'bouldering'),
+    'perfect-repeat': ('Perfect repeats', 'bouldering'),
+    'interval': ('Bouldering intervals', 'bouldering'),
+    'lead-volume': ('Lead volume', 'rope'),
+    'rope-warmup': ('Basic Rope Warmup', 'rope'),
+    'boulder-warmup': ('Basic Bouldering Warmup', 'bouldering'),
+    'wall-crawl': ('Wall Crawl', None),
+}
+
+
+class ScopeParameters(serializers.Serializer):
+    grade_from = serializers.CharField(max_length=8,required=False)
+    grade_to = serializers.CharField(max_length=8,required=False)
+    rounds = serializers.IntegerField(min_value=1,max_value=999,required=False)
+    round_seconds = serializers.IntegerField(min_value=1,max_value=86400,required=False)
+    target_grade = serializers.RegexField(r'^V(B|[0-9]|1[0-7])$', required=False)
+    time_duration_at_limit = serializers.IntegerField(min_value=1,max_value=1440,required=False)
+    rest_between_limit_attempts = serializers.IntegerField(min_value=0,max_value=86400,required=False)
+    climbs = serializers.IntegerField(min_value=1, max_value=999, required=False)
+    attempts = serializers.IntegerField(min_value=1, max_value=999, required=False)
+    rest = serializers.IntegerField(min_value=0, max_value=86400, required=False)
+    intensity = serializers.CharField(max_length=80, required=False)
+    notes = serializers.CharField(max_length=1000, required=False)
+
+
 class ExerciseSerializer(serializers.Serializer):
+    scoped = serializers.BooleanField(required=False)
+    scope_params = ScopeParameters(required=False)
     activity = serializers.ChoiceField(choices=ACTIVITIES, required=False)
     config = ExerciseConfigSerializer(required=False)
     prescription = ExercisePrescriptionSerializer(required=False)
     name = serializers.CharField(max_length=120)
     target = serializers.CharField(max_length=2500)
+
+    def validate(self, attrs):
+        if attrs.get('scoped') and attrs.get('activity') not in ('bouldering','route_climbing'):
+            raise serializers.ValidationError('Select a climbing activity for a scope.')
+        if attrs.get('scope_params') and not attrs.get('scoped'):
+            raise serializers.ValidationError('Open climbing has no scope parameters.')
+        return attrs
 
 class LibraryExerciseSerializer(serializers.ModelSerializer):
     creator = serializers.CharField(source='user.username', read_only=True)
@@ -117,6 +154,7 @@ class ClimbSerializer(serializers.Serializer):
     outcome = serializers.ChoiceField(choices=['attempted','sent','flash','onsight','redpoint'], default='redpoint')
 
 class SessionSerializer(serializers.ModelSerializer):
+    scope_params = ScopeParameters(required=False)
     start_now = serializers.BooleanField(write_only=True, required=False)
     climbs = ClimbSerializer(many=True, required=False, max_length=200)
     check_in = serializers.SerializerMethodField()
@@ -198,7 +236,7 @@ class SessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Session
         exclude = ['user']
-        read_only_fields = ['category','exercises','unplanned']
+        read_only_fields = ['category','exercises','unplanned','scope_name']
     def validate_cycle(self, value):
         if value and value.user_id != self.context['request'].user.id:
             raise serializers.ValidationError('Invalid cycle.')
@@ -216,9 +254,74 @@ class SessionSerializer(serializers.ModelSerializer):
         if bool(board) != (location == 'board'):
             raise serializers.ValidationError('Choose a board only for board climbing.')
         climbing_type = attrs.get('climbing_type', getattr(self.instance,'climbing_type',''))
+        scope = attrs.get('climbing_scope', getattr(self.instance,'climbing_scope',''))
+        previous = attrs.get('load_previous', getattr(self.instance,'load_previous',False))
+        if kind != 'climbing' and (scope or previous):
+            raise serializers.ValidationError('Scopes require a climbing session.')
+        if not scope and attrs.get('scope_params'):
+            raise serializers.ValidationError('Open climbing has no scope parameters.')
+        limit_fields = {'time_duration_at_limit','target_grade','rest_between_limit_attempts'}
+        keys = set(attrs.get('scope_params',{}))
+        if (scope == 'limit' and keys - limit_fields) or (scope != 'limit' and keys & limit_fields):
+            raise serializers.ValidationError('Parameters do not match the selected scope.')
+        if self.instance and self.instance.status != 'planned':
+            for key in ('climbing_scope','climbing_type','climbing_location','board_type','scope_params'):
+                if key in attrs and attrs[key] != getattr(self.instance,key):
+                    raise serializers.ValidationError('Climbing setup is fixed once the session starts.')
+        changed = scope != getattr(self.instance,'climbing_scope','')
+        if changed:
+            attrs['scope_name'] = ''
+            attrs.setdefault('scope_params', {})
+        if scope:
+            if changed:
+                if scope in BUILTIN_SCOPES:
+                    attrs['scope_name'], activity = BUILTIN_SCOPES[scope]
+                    if activity is None:
+                        activity = 'rope' if climbing_type in ('rope','sport','trad') else 'bouldering'
+                else:
+                    import re
+                    match = re.fullmatch(r'custom:([1-9][0-9]{0,17})', scope)
+                    record = match and LibraryExercise.objects.filter(
+                        pk=match[1], user=self.context['request'].user).first()
+                    if not record or not record.exercise.get('scoped'):
+                        raise serializers.ValidationError('Select a saved climbing scope.')
+                    attrs['scope_name'] = record.exercise['name']
+                    activity = 'rope' if record.exercise['activity']=='route_climbing' else 'bouldering'
+                    if 'scope_params' not in self.initial_data:
+                        attrs['scope_params'] = record.exercise.get('scope_params', {})
+            else:
+                activity = 'bouldering' if self.instance.climbing_type=='bouldering' else 'rope'
+            if not climbing_type:
+                climbing_type = attrs['climbing_type'] = activity
+            if scope=='wall-crawl':
+                activity = 'bouldering' if climbing_type=='bouldering' else 'rope'
+            if (climbing_type == 'bouldering') != (activity == 'bouldering'):
+                raise serializers.ValidationError('Choose a compatible climbing scope.')
+            params = attrs.get('scope_params',getattr(self.instance,'scope_params',{}))
+            if 'grade_from' in params or 'grade_to' in params:
+                grades = (['VB'] + [f'V{i}' for i in range(18)] if activity=='bouldering' else
+                          [f'5.{i}' for i in range(6,10)] + [f'5.{i}{letter}' for i in range(10,15) for letter in 'abcd'])
+                low, high = params.get('grade_from',grades[0]), params.get('grade_to',grades[-1])
+                if low not in grades or high not in grades or grades.index(low)>grades.index(high):
+                    raise serializers.ValidationError('Choose a valid grade range for this activity.')
+            if changed or 'scope_params' in attrs or 'minutes' in attrs:
+                if scope == 'limit':
+                    params.setdefault('time_duration_at_limit',45)
+                    attrs['minutes'] = params['time_duration_at_limit']
+                if scope == 'wall-crawl':
+                    rounds = params.setdefault('rounds',2)
+                    seconds = params.setdefault('round_seconds',50)
+                    total = rounds * seconds + (rounds - 1) * params.get('rest',0)
+                    if total > 86400:
+                        raise serializers.ValidationError('Wall Crawl must fit within 24 hours.')
+                    attrs['minutes'] = (total + 59) // 60
         climbs = attrs.get('climbs', getattr(self.instance,'climbs',[]))
         if kind == 'climbing':
-            if climbing_type not in {'indoor':['bouldering','rope'],'outdoor':['bouldering','sport','trad'],'board':['bouldering']}.get(location,[]):
+            status = attrs.get('status', getattr(self.instance,'status','planned'))
+            deferred = not location and status == 'planned' and not attrs.get('start_now') and not climbs
+            if deferred and climbing_type not in ('bouldering','rope'):
+                raise serializers.ValidationError('Choose a location before specifying a route type.')
+            if not deferred and climbing_type not in {'indoor':['bouldering','rope'],'outdoor':['bouldering','sport','trad'],'board':['bouldering']}.get(location,[]):
                 raise serializers.ValidationError('Choose a valid climbing location and type.')
             if any(key in attrs for key in ['delete_exercise','exercise_order']) or attrs.get('results'):
                 raise serializers.ValidationError('Climbing sessions do not contain workout exercises.')

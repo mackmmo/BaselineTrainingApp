@@ -1,4 +1,26 @@
 import {adjustPausedTimer} from './exerciseTiming.js';
+import {wallPhase} from './climbingScopes.js';
+
+export function WallCrawlTimer({session,disabled}){
+ const [start,setStart]=useState(null);
+ const [now,setNow]=useState(Date.now);
+ const running=session.timer.running_since!=null;
+ const phase=start==null?null:wallPhase(session.scope_params,elapsedMs(session.timer,now)-start);
+ const done=phase?.remaining===0;
+ useEffect(()=>{
+  if(!running||start==null||done)return;
+  const id=setInterval(()=>setNow(Date.now()),250);
+  return ()=>clearInterval(id);
+ },[running,start,done]);
+ return <div className="flex items-center justify-between gap-2 rounded-md border p-3">
+  <span aria-live="polite" className="text-sm font-semibold">{phase?.label||'Wall Crawl'}</span>
+  {phase&&!done&&<strong role="timer" className="tabular-nums">{phase.remaining}s</strong>}
+  {phase&&!done?<AppButton variant="ghost" disabled={disabled} onClick={()=>setStart(null)}>Reset</AppButton>:
+   <AppButton disabled={disabled||!running} onClick={()=>{
+    const time=Date.now();setNow(time);setStart(elapsedMs(session.timer,time));
+   }}>{done?'Repeat':'Start rounds'}</AppButton>}
+ </div>;
+}
 import {AppButton,Disclosure,AppLabel,AppInput} from '../../components/app-ui.jsx';
 import React, { useEffect, useState } from 'react';
 import { elapsedMs, startTimer, stopTimer, formatTimer, cacheTimer } from './workoutTimer.js';
