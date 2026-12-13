@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sessionDuration} from '../src/lib/duration.js';
-import {chartLabels} from '../src/features/dashboard/chartLabels.js';
+import {chartLabels,scopeOptions,chartQuery} from '../src/features/dashboard/chartLabels.js';
+
+test('scope filters retain IDs while captions use human labels',()=>{
+ const sessions=[{climbing_scope:'custom:5',scope_name:'Roof',climbing_type:'bouldering'}];
+ const chart={title:'Count',metric:'count',group:'scope',discipline:'bouldering',scope:'custom:5',medium:'board',board:'kilter'};
+ const labels=chartLabels(chart,sessions);
+ assert.equal(labels.title,'Count by climbing scope');
+ assert.equal(labels.detail,'Bouldering · Roof · Kilter Board');
+ assert.match(labels.summary,/activities/);
+ assert.equal(scopeOptions(sessions,'rope')['custom:5'],undefined);
+ assert.equal(scopeOptions(sessions,'bouldering').doubles,undefined);
+ assert.equal(scopeOptions(sessions,'rope')['wall-crawl'],'Wall Crawl');
+ assert.equal(scopeOptions(sessions,'all').open,'Open climbing');
+ assert.deepEqual(JSON.parse(JSON.stringify(chartQuery(chart,{end:'2026-12-13'}))),{
+  metric:'count',group:'scope',discipline:'bouldering',scope:'custom:5',medium:'board',board:'kilter',start:null,end:'2026-12-13'
+ });
+});
 import {historyEntries} from '../src/features/dashboard/historyData.js';
 
 test('schedule prioritizes logged minutes, then timer, then a marked estimate',()=>{
@@ -28,7 +44,7 @@ test('chart captions distinguish count units, hands and selected boards',()=>{
  assert.match(chartLabels(chart).summary,/exercises/);
  const board=chartLabels({...chart,climbingActivities:['board:kilter']});
  assert.match(board.detail,/Kilter/);
- assert.match(board.summary,/sessions/);
+ assert.match(board.summary,/activities/);
  assert.equal(board.title,'Count by climbing activity');
  const force=chartLabels({...chart,metric:'finger_strength',group:'month',strength_mode:'relative',hand_display:'combined'});
  assert.match(force.summary,/% BW/);

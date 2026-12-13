@@ -27,7 +27,7 @@ export function SessionInspect({
   </DialogContent></Dialog>;
 }
 
-export function SessionDetails({session, onEditSession, onDeleteSession, initialEditing=false, focusedId, ...props}) {
+export function SessionDetails({session, onEditSession, onDeleteSession, initialEditing=false, focusedId, inlineDay=false, ...props}) {
   const [editing, setEditing] = useState(initialEditing);
   const [saveError,setSaveError]=useState('');
   const splits=session.timer?.exercise_ms||{};
@@ -96,13 +96,13 @@ export function SessionDetails({session, onEditSession, onDeleteSession, initial
         </details>}
         {saveError&&<p role="alert">{saveError}</p>}
         <AppButton disabled={props.busy}>Save changes</AppButton>
-      </form>:<div className="text-sm"><p>{sessionDuration(session)} · RPE {session.effort??'—'}</p><p className="whitespace-pre-wrap">{session.notes}</p></div>)}
+      </form>:<div className="text-sm">{!inlineDay&&<p>{sessionDuration(session)} · RPE {session.effort??'—'}</p>}<p className="whitespace-pre-wrap">{session.notes}</p></div>)}
     {!focusedId && editing && session.status !== 'completed' && onEditSession && <form onSubmit={e => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
       onEditSession(session, {name: data.get('name').trim(), date: data.get('date'), ...(session.kind==='climbing'&&!session.unplanned?{minutes:Number(data.get('hours'))*60+Number(data.get('minutes'))}:{})});
     }}><div className="form-row"><AppLabel>Session name<AppInput name="name" required maxLength={120} disabled={props.busy} defaultValue={session.name}/></AppLabel><AppLabel>Date<AppInput name="date" type="date" required disabled={props.busy} defaultValue={session.date}/></AppLabel></div>{session.kind==='climbing'&&!session.unplanned&&<div className="form-row"><AppLabel>Hours<AppInput name="hours" required type="number" min="0" max="24" disabled={props.busy} defaultValue={Math.floor(session.minutes/60)}/></AppLabel><AppLabel>Minutes<AppInput name="minutes" required type="number" min="0" max="59" disabled={props.busy} defaultValue={session.minutes%60}/></AppLabel></div>}<AppButton disabled={props.busy}>Save session</AppButton></form>}
-    <SessionExercises focusedId={focusedId} session={session} {...props} readOnly={!editing}/>
+    <SessionExercises compact={inlineDay} focusedId={focusedId} session={session} {...props} readOnly={!editing}/>
     {session.kind==='climbing'&&session.status==='completed'&&props.onBegin&&<AppButton disabled={props.busy} onClick={()=>props.onBegin(session)}>Log climbs</AppButton>}
     {!focusedId && editing && onDeleteSession && <AppButton className="text-button danger" disabled={props.busy} onClick={() => onDeleteSession(session)}>Delete session</AppButton>}
   </>;

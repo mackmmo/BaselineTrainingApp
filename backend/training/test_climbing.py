@@ -158,7 +158,7 @@ class ClimbingSessionTests(TestCase):
         for key in ('timer','status','effort','actual_minutes'):
             self.assertEqual(after.data[key], done.data[key])
         stats = self.client.post('/api/analytics/',dict(metric='time',group='activity',end='2026-12-10'),format='json')
-        self.assertEqual(stats.data['data'][0]['label'], 'MoonBoard')
+        self.assertEqual(stats.data['data'][0]['label'], 'Bouldering')
         self.assertEqual(stats.data['data'][0]['value'], 30)
         gym = self.create().data
         self.client.patch(f"/api/sessions/{gym['id']}/",dict(status='completed',effort=3,actual_minutes=60),format='json')
@@ -190,7 +190,7 @@ class ClimbingSessionTests(TestCase):
             self.assertEqual(response.data['climbs'],climbs)
             self.assertEqual(self.client.get(url).data['workouts'],[])
         response=self.client.post('/api/analytics/',{'metric':'time','group':'activity','end':'2026-12-10'},format='json')
-        self.assertEqual(response.data['data'][0]['label'],'Sport climbing')
+        self.assertEqual(response.data['data'][0]['label'],'Route climbing')
         self.assertEqual(response.data['data'][0]['value'],120)
         self.assertEqual(response.data['unallocated_minutes'],0)
 
@@ -219,10 +219,12 @@ class ClimbingSessionTests(TestCase):
         for group in ['activity','exercise','workout','category']:
             for metric,expected in [('time',{'Bouldering':30,'Rope climbing':30,'Sport climbing':40,'Trad climbing':60}),('count',{'Bouldering':2,'Rope climbing':1,'Sport climbing':1,'Trad climbing':1})]:
                 with self.subTest(group=group,metric=metric):
+                    if group=='activity':
+                        expected = {'Bouldering':30,'Route climbing':130} if metric=='time' else {'Bouldering':2,'Route climbing':3}
                     result=self.client.post('/api/analytics/',{'metric':metric,'group':group,'end':'2026-12-10'},format='json').data
                     self.assertEqual({row['label']:row['value'] for row in result['data']},expected)
                     self.assertEqual(result['unallocated_minutes'],0)
-                    self.assertEqual(result['unit'],'min' if metric=='time' else 'sessions')
+                    self.assertEqual(result['unit'],'min' if metric=='time' else 'activities')
         for metric,total in [('time',160),('count',5)]:
             result=self.client.post('/api/analytics/',{'metric':metric,'group':'week','end':'2026-12-10'},format='json').data
             self.assertEqual(result['data'][0]['value'],total)

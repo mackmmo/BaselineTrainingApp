@@ -1,22 +1,33 @@
+import {daySessions,dayWorkouts,shiftWeek} from '../calendar/dayOrder.js';
+import {reviewedTimes} from '../sessions/exerciseTiming.js';
 import {DayGoals} from '../calendar/Goals.jsx';
 import {goalsOn} from '../calendar/goals.js';
 import React,{useState} from 'react';
-import {Plus,ChevronRight} from 'lucide-react';
+import {Plus,ChevronRight,ChevronLeft} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {formatDuration,sessionMinutes,sessionDuration} from '../../lib/duration.js';
-import {weekDates,sessionWorkoutNames} from './homeData.js';
+import {weekDates} from './homeData.js';
 
-export function WeekSchedule({sessions,goals,onGoal,today,busy,onInspect,onPlan}) {
- const days=weekDates(today).map(date=>({date,sessions:sessions.filter(s=>s.date===date).sort((a,b)=>(a.position||0)-(b.position||0)||a.id-b.id)}));
+export function WeekSchedule({sessions,goals,onGoal,today,busy,onDay}) {
+ const [selectedDate,setSelectedDate]=useState(today);
+ const days=weekDates(selectedDate).map(date=>({date,sessions:daySessions(sessions,date)}));
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
- const [selectedDate,setSelectedDate]=useState(today);
- const selected=days.find(day=>day.date===selectedDate)??days.find(day=>day.date===today);
+ const selected=days.find(day=>day.date===selectedDate);
  const selectedTotal=totals[days.indexOf(selected)];
  const dayLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
  const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
  return <section aria-label="Week schedule" className="week-strip">
-  <div className="mb-3 flex items-center justify-between gap-2"><p className="eyebrow m-0">Week Schedule</p><span className="text-xs text-muted-foreground" title={`${dateLabel(days[0].date)} – ${dateLabel(days[6].date)}`}>This Week</span></div>
+  <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+   <p className="eyebrow m-0">Week Schedule</p>
+   <div className="flex items-center">
+    <Button variant="ghost" size="icon" aria-label="Previous week" onClick={()=>setSelectedDate(shiftWeek(selectedDate,-1))}><ChevronLeft/></Button>
+    <Button variant="ghost" size="sm" className="px-1 text-xs" aria-label="Go to today" title="Go to today" onClick={()=>setSelectedDate(today)}>
+     {days.some(d=>d.date===today)?'This Week':dateLabel(days[0].date)+' – '+dateLabel(days[6].date)}
+    </Button>
+    <Button variant="ghost" size="icon" aria-label="Next week" onClick={()=>setSelectedDate(shiftWeek(selectedDate,1))}><ChevronRight/></Button>
+   </div>
+  </div>
   <div className="week-strip-tabs" role="group" aria-label="Days of the week">
     {days.map((day,index)=>{
      const weekday=new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'});
@@ -34,14 +45,24 @@ export function WeekSchedule({sessions,goals,onGoal,today,busy,onInspect,onPlan}
   <div className="mt-3 border-t pt-2" aria-label="Selected day" role="region">
    <div className="flex items-center justify-between gap-2">
     <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}{selectedTotal>0&&<span className="ml-2 text-xs text-muted-foreground">{formatDuration(selectedTotal)}</span>}</span>
-    <Button variant="ghost" size="sm" onClick={()=>onPlan(selected.date)}><Plus/>Add</Button>
+    <Button variant="ghost" size="sm" onClick={()=>onDay(selected.date,null,true)}><Plus/>Add</Button>
    </div>
    <DayGoals goals={goals} date={selected.date} onEdit={onGoal}/>
-   {selected.sessions.length?<div className="divide-y">{selected.sessions.map(session=>{
-    return <Button key={session.id} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onInspect(session.id)}>
-     <span className="min-w-0 break-words">{sessionWorkoutNames(session).join(' · ')}</span>
-     <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{session.status==='completed'&&session.effort&&`RPE ${session.effort} · `}{sessionDuration(session)}<ChevronRight className="size-4"/></span>
-    </Button>;
+   {selected.sessions.length?<div className="divide-y">{selected.sessions.map((session,index)=>{
+    const rows=dayWorkouts(session);
+    const times=reviewedTimes(session);
+    return <div key={session.id}>
+     {selected.sessions.length>1&&<p className="pt-2 text-xs font-medium text-muted-foreground">Session {index+1}</p>}
+     {rows.map(workout=>{
+      const ms=workout.exercises?.reduce((sum,e)=>sum+(times[e.id]||0),0);
+      const duration=rows.length===1?sessionDuration(session):session.status==='completed'?(ms?formatDuration(ms/60000):''):workout.minutes?formatDuration(workout.minutes):'';
+      return <Button key={workout.id??'legacy'} variant="ghost" disabled={busy} className="h-auto min-h-10 w-full justify-between gap-2 rounded-sm px-1 py-2 text-left whitespace-normal" onClick={()=>onDay(selected.date,{id:session.id,workoutId:workout.id})}>
+       <span className="min-w-0 break-words">{workout.name}</span>
+       <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground">{duration}<ChevronRight className="size-4"/></span>
+      </Button>;
+     })}
+     {!rows.length&&<Button variant="ghost" onClick={()=>onDay(selected.date,{id:session.id})}>No workouts</Button>}
+    </div>;
    })}</div>:!goalsOn(goals,selected.date).length&&<p className="py-2 text-sm text-muted-foreground">Nothing planned.</p>}
   </div>
  </section>;

@@ -10,3 +10,22 @@ export function moveItem(items, from, to) {
   next.splice(to, 0, next.splice(from, 1)[0]);
   return next;
 }
+
+export function daySessions(sessions,date) {
+  return dayActivities(sessions,[],date).map(item=>item.record);
+}
+
+export function plannedTraining(sessions,date) {
+  return daySessions(sessions,date).find(s=>s.kind!=='climbing' && s.status==='planned');
+}
+
+export function dayWorkouts(session) {
+  if(session.kind==='climbing'||!session.workouts?.length) return [{id:null,name:session.name}];
+  return session.workouts.filter(w=>!w.dropped);
+}
+
+export function shiftWeek(date,delta) {
+  const d=new Date(date+'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate()+7*delta);
+  return d.toISOString().slice(0,10);
+}

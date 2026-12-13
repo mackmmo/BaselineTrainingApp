@@ -18,18 +18,49 @@ def climbing_selection():
     return serializers.ListField(child=serializers.ChoiceField(choices=list(CLIMBING_ACTIVITIES)),
                                  allow_empty=False, max_length=len(CLIMBING_ACTIVITIES), required=False)
 
-class AnalyticsQuery(serializers.Serializer):
+class ChartDimensions(serializers.Serializer):
+    group = serializers.ChoiceField(choices=['activity','scope','exercise','workout','category','day','week','month'])
     climbingActivities = climbing_selection()
+    discipline = serializers.ChoiceField(choices=['all','bouldering','rope'], required=False)
+    medium = serializers.ChoiceField(choices=['indoor','outdoor','board'],required=False)
+    board = serializers.ChoiceField(choices=Session._meta.get_field('board_type').choices,required=False)
+    scope = serializers.RegexField(r'^(?:[a-z0-9-]+|custom:[1-9][0-9]*)$',max_length=40,required=False)
+
+    def validate(self, attrs):
+        if attrs.get('board') and attrs.get('medium','board') != 'board':
+            raise serializers.ValidationError('Select Board as the medium to filter by board.')
+        if attrs.get('discipline')=='rope' and (attrs.get('board') or attrs.get('medium')=='board'):
+            raise serializers.ValidationError('Board climbing requires bouldering.')
+        if attrs['metric'] in ['sessions','rpe','finger_strength'] and attrs['group'] not in ['day','week','month']:
+            raise serializers.ValidationError('Group this metric by date.')
+        return attrs
+
+
+class AnalyticsQuery(ChartDimensions):
     metric = serializers.ChoiceField(choices=['time','count','sessions','rpe'])
-    group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
     start = serializers.DateField(required=False, allow_null=True, default=None)
     end = serializers.DateField()
     def validate(self, attrs):
         if attrs['start'] and attrs['start'] > attrs['end']:
             raise serializers.ValidationError('Start date must be on or before end date.')
-        if attrs['metric'] in ['sessions','rpe'] and attrs['group'] not in ['day','week','month']:
-            raise serializers.ValidationError('Session count and RPE must be grouped by date.')
-        return attrs
+        return super().validate(attrs)
+
+
+def filter_climbing(records, query):
+    # Scope identifies an activity's prescription. Never expand it into sets or route rows.
+    if query['group']=='scope' or any(query.get(k) for k in ('discipline','medium','board','scope','climbingActivities')):
+        records = records.filter(kind='climbing')
+    if query.get('discipline')=='bouldering':
+        records = records.filter(climbing_type='bouldering')
+    elif query.get('discipline')=='rope':
+        records = records.filter(climbing_type__in=['rope','sport','trad'])
+    if query.get('medium'):
+        records = records.filter(climbing_location=query['medium'])
+    if query.get('board'):
+        records = records.filter(climbing_location='board',board_type=query['board'])
+    if query.get('scope'):
+        records = records.filter(climbing_scope='' if query['scope']=='open' else query['scope'])
+    return records
 
 def aggregate(user, query):
     records = Session.objects.filter(user=user,status='completed',date__lte=query['end']).prefetch_related('workout_blocks')
@@ -47,8 +78,16 @@ def aggregate(user, query):
         values[label] += amount
         counts[label] += 1
     selected = query.get('climbingActivities')
-    if selected:
-        records = records.filter(kind='climbing')
+    records = filter_climbing(records,query)
+    scope_labels = {}
+    if group=='scope':
+        # Group custom scopes by ID even if the owner renamed them.
+        for key,name in records.order_by('-date','-id').values_list('climbing_scope','scope_name'):
+            scope_labels.setdefault(key,name or key or 'Open climbing')
+        from collections import Counter
+        duplicates = Counter(scope_labels.values())
+        scope_labels = {key: f'{name} ({key})' if duplicates[name]>1 else name
+                        for key,name in scope_labels.items()}
     for session in records:
         if selected:
             activity = f'{session.climbing_location}:{session.board_type or session.climbing_type}'
@@ -64,10 +103,14 @@ def aggregate(user, query):
             continue
         if session.kind == 'climbing':
             climbing_count += 1
-            # Each completed outing contributes once, regardless of route logs.
+            # Legacy multi-select charts retain their detailed climbing labels.
             style = session.get_board_type_display() if session.board_type else CLIMBING_LABELS.get(session.climbing_type, 'Climbing')
             if selected:
                 style = CLIMBING_ACTIVITIES[activity]
+            elif group=='activity':
+                style = 'Bouldering' if session.climbing_type=='bouldering' else 'Route climbing'
+            if group=='scope':
+                style = scope_labels[session.climbing_scope]
             label = date_key if group in ['day','week','month'] else style
             if metric == 'count':
                 add(label, 1)
@@ -129,5 +172,7 @@ def aggregate(user, query):
         unallocated_ms += remainder
     data=[{'label':label,'value':amount/counts[label] if metric=='rpe' else amount,'count':counts[label]} for label,amount in values.items()]
     data.sort(key=(lambda r:r['label']) if group in ['day','week','month'] else (lambda r:(-r['value'],r['label'])))
-    count_unit = ('sessions' if climbing_count == session_count else 'entries') if climbing_count else ('exercises' if group in ['activity','exercise'] else 'workouts')
+    count_unit = ('activities' if climbing_count == session_count else 'entries') if climbing_count else ('exercises' if group in ['activity','exercise'] else 'workouts')
+    if group=='scope' or query.get('discipline'):
+        count_unit = 'activities'
     return {'data':data,'unit':'min' if metric=='time' else 'RPE' if metric=='rpe' else count_unit if metric=='count' else 'sessions','session_count':session_count,'allocated_minutes':allocated_ms/60000,'unallocated_minutes':unallocated_ms/60000}

@@ -1,5 +1,5 @@
 from .activities import ACTIVITIES
-from .analytics import climbing_selection
+from .analytics import climbing_selection, ChartDimensions
 from .route_tags import ROUTE_TAGS
 from rest_framework import serializers
 from .models import Cycle, LibraryExercise, Workout, Session, Assessment, TrainingGoal
@@ -420,8 +420,7 @@ class TrainingGoalSerializer(GoalSerializer):
         fields = ["name", "date"]
 
 
-class AnalyticsChartSerializer(serializers.Serializer):
-    climbingActivities = climbing_selection()
+class AnalyticsChartSerializer(ChartDimensions):
     measurement = serializers.ChoiceField(choices=['peak_force','ten_second'],required=False)
     hand_display = serializers.ChoiceField(choices=['separate','combined','left','right'],required=False)
     strength_mode = serializers.ChoiceField(choices=['force','relative'],required=False)
@@ -432,7 +431,6 @@ class AnalyticsChartSerializer(serializers.Serializer):
     id = serializers.CharField(max_length=100)
     title = serializers.CharField(max_length=120)
     metric = serializers.ChoiceField(choices=['time','count','sessions','rpe','finger_strength'])
-    group = serializers.ChoiceField(choices=['activity','exercise','workout','category','day','week','month'])
     type = serializers.ChoiceField(choices=['bar','pie','line'])
 
 class WidgetPeriodSerializer(serializers.Serializer):

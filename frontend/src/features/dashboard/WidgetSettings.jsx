@@ -1,5 +1,5 @@
 import {Segments} from './Segments.jsx';
-import {chartLabels,metrics,groups,intervals,hands} from './chartLabels.js';
+import {chartLabels,metrics,groups,intervals,hands,disciplines,media,boardOptions,scopeOptions} from './chartLabels.js';
 import React from 'react';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '../../components/ui/dialog.jsx';
 import {Button} from '../../components/ui/button.jsx';
@@ -44,19 +44,29 @@ function Activities({selected,onChange}){
  </div>;
 }
 
-export function WidgetSettings({widget,chart,draft,setDraft,period,patchPeriod,width,patchChart,onSave,onCancel,onRemove,saving,error}){
+export function WidgetSettings({widget,chart,sessions=[],draft,setDraft,period,patchPeriod,width,patchChart,onSave,onCancel,onRemove,saving,error}){
  const prs=widget==='prs',finger=chart?.metric==='finger_strength';
  const hasPeriod=chart||['sessions','time','rpe','history'].includes(widget);
  const activities=prs?draft.prActivities??allActivities:chart?.climbingActivities;
  const fields=draft.prFields??Object.keys(recordFields);
  const update=changes=>setDraft(current=>({...current,...changes}));
- const labels=chart&&chartLabels(chart);
- const climbingOnly=activities&&!finger;
+ const labels=chart&&chartLabels(chart,sessions);
+ const discipline=chart?.discipline||(chart?.group==='scope'?'all':'');
+ const climbingOnly=!!(discipline||activities);
+ const scopeChoices=scopeOptions(sessions,chart?.medium==='board'?'bouldering':discipline);
+ const resetFilters={scope:undefined,medium:undefined,board:undefined,discipline:undefined,climbingActivities:undefined};
  const change=changes=>{
   const next={...chart,...changes};
-  if(next.climbingActivities&&!intervals[next.group])changes.group='activity';
+  if(next.group==='scope'){
+   changes.discipline=next.discipline||'all';
+   changes.climbingActivities=undefined;
+  }else if((next.climbingActivities||next.discipline)&&!intervals[next.group])changes.group='activity';
   patchChart(chart.id,changes);
  };
+ function changeActivity(value){
+  const group=chart.group==='scope'&&(!value||value==='legacy')?'activity':chart.group;
+  change({...resetFilters,group,...(value==='legacy'?{climbingActivities:allActivities}:{discipline:value||undefined})});
+ }
  const invalidDates=hasPeriod&&period.period==='custom'&&(!period.start||!period.end||period.start>period.end);
  const invalid=invalidDates||(!finger&&activities?.length===0)||(prs&&!fields.length)||(chart&&!chart.title.trim())||
   (finger&&(!(Number(chart.edge_mm??20)>=0.1)||!(chart.grip??'Half crimp').trim()));
@@ -66,7 +76,7 @@ export function WidgetSettings({widget,chart,draft,setDraft,period,patchPeriod,w
   const autoTitle=chart.title===metrics[chart.metric];
   change({metric,group,...(autoTitle?{title:metrics[metric]}:{}),
    ...(['rpe','finger_strength'].includes(metric)&&chart.type==='pie'?{type:'bar'}:{}),
-   ...(metric==='finger_strength'?{climbingActivities:undefined}:{})});
+   ...(metric==='finger_strength'?resetFilters:{})});
  }
  return <Dialog open onOpenChange={open=>{if(!open&&!saving)onCancel();}}>
   <DialogContent onOpenAutoFocus={event=>{event.preventDefault();event.currentTarget.querySelector('h2')?.focus({preventScroll:true});}} aria-describedby={undefined} className="widget-settings flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0">
@@ -90,10 +100,20 @@ export function WidgetSettings({widget,chart,draft,setDraft,period,patchPeriod,w
      </div>
      <div className={pair}>
       <Select label="Metric" value={chart.metric} options={metrics} onChange={changeMetric}/>
-      <Select label="Group by" value={climbingOnly&&!intervals[chart.group]?'activity':chart.group} options={['time','count'].includes(chart.metric)?(climbingOnly?{activity:'Climbing activity',...intervals}:groups):intervals} onChange={group=>change({group})}/>
+      <Select label="Group by" value={activities&&!intervals[chart.group]?'activity':chart.group} options={['time','count'].includes(chart.metric)?(climbingOnly?{activity:'Activity',scope:groups.scope,...intervals}:groups):intervals} onChange={group=>change({group})}/>
      </div>
-     {!finger&&<><Select label="Activity filter" value={activities?'climbing':'all'} options={{all:'All training',climbing:'Selected climbing activities'}} onChange={source=>change({climbingActivities:source==='all'?undefined:allActivities})}/>
-      {activities&&<Activities selected={activities} onChange={climbingActivities=>change({climbingActivities})}/>}</>}
+    </Section>}
+    {chart&&!finger&&<Section title="Filters">
+     <div className={pair}>
+      <Select label="Activity" value={activities?'legacy':discipline} options={{'':'All training',...disciplines,legacy:'Specific climbing types'}} onChange={changeActivity}/>
+      {discipline&&<Select label="Scope" value={chart.scope||''} options={{'':'All scopes',...scopeChoices}} onChange={scope=>change({scope:scope||undefined})}/>}
+      {discipline&&<Select label="Medium" value={chart.medium||''} options={{'':'All media',...(discipline==='rope'?{indoor:media.indoor,outdoor:media.outdoor}:media)}} onChange={medium=>change({
+       medium:medium||undefined,board:undefined,
+       ...(medium==='board'&&!scopeOptions(sessions,'bouldering')[chart.scope]?{scope:undefined}:{})
+      })}/>}
+      {chart.medium==='board'&&<Select label="Board" value={chart.board||''} options={{'':'All boards',...boardOptions}} onChange={board=>change({board:board||undefined})}/>}
+     </div>
+     {activities&&<Activities selected={activities} onChange={climbingActivities=>change({climbingActivities})}/>}
     </Section>}
     {finger&&<Section title="Assessment">
      <div className={pair}>

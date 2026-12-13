@@ -1,3 +1,4 @@
+import {Dialog,DialogContent,DialogHeader,DialogTitle} from '../components/ui/dialog.jsx';
 import {ChooseMedium} from '../features/sessions/ClimbingPlanForm.jsx';
 import {previousClimbs} from '../features/sessions/climbingScopes.js';
 import {FinishSession} from '../features/sessions/SessionEffort.jsx';
@@ -138,6 +139,7 @@ export default function App() {
     setRangeAnchor(null);
   }
   const [cycleMode,setCycleMode]=useState('manage');
+  const [homeDay,setHomeDay]=useState(null);
   const [planning,setPlanning]=useState(false);
   const [undoable,setUndoable]=useState(false);
   const [calendarTab, setCalendarTab] = useState('day'),
@@ -242,6 +244,7 @@ export default function App() {
         actual_minutes: next.actual_minutes ?? ''
       });
       setMediumPlan(null);
+      setHomeDay(null);
       setOrigin(page);
       setPage('session');
     });
@@ -281,6 +284,7 @@ export default function App() {
     });
   }
   function nav(p) {
+    setHomeDay(null);
     setPlanning(false);
     setPage(p);
     setError('');
@@ -400,6 +404,32 @@ export default function App() {
     });
     await refresh();
   });
+  function renderDay(date,focus=null) {
+    const home=page==='overview';
+    const dayCycles=!home&&cycle?[cycle]:cycles;
+    const dayCycleId=home?'':cycleId;
+    const daySessions=home?sessions:shown;
+    return <><div className="selected-blocks">{blocksOnDate(dayCycles, date).map(b => <div key={b.id}><span className="block-swatch" style={{
+                        background: blockColor(b)
+                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
+ <DayPlanner key={date+':'+dayCycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={daySessions} date={date} cycleId={dayCycleId} workouts={workouts}
+ onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
+ <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Add activity</AppButton>
+ <AppButton onClick={()=>setGoalDraft({date})}>Add goal</AppButton></div>
+ <DayGoals goals={sortedGoals} date={date} onEdit={setGoalDraft}/>
+ <DayActivities key={date+dayCycleId} initialFocus={focus} today={today} hasGoals={goalsOn(goals,date).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={date} cycleId={dayCycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+                    if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
+                      await api(`assessments/${a.id}/`, 'DELETE');
+                      await refresh();
+                    });
+                  }} onReorder={items => run(async () => {
+                    await api('day-order/', 'PUT', {
+                      date,
+                      items
+                    });
+                    await refresh();
+                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></>}</>;
+  }
   const notice = error && <AppAlert>{error}</AppAlert>;
   if (user === undefined) return <main className="loading">{notice || 'Loading…'}</main>;
   if (!user) return <main className="login"><section className="signin"><div className="brand"><img src="/baseline-logo.png" alt="Baseline" /><span>TRAINING</span></div><h1>{register ? 'Create account' : 'Sign in'}</h1>{notice}<form onSubmit={e => {
@@ -434,26 +464,7 @@ export default function App() {
                     const d = new Date(r.start + 'T12:00:00');
                     setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
                   }
-                }} />}<div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2><div className="selected-blocks">{blocksOnDate(cycle ? [cycle] : cycles, selected).map(b => <div key={b.id}><span className="block-swatch" style={{
-                        background: blockColor(b)
-                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
- <DayPlanner key={selected+':'+cycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={shown} date={selected} cycleId={cycleId} workouts={workouts}
- onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
- <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Plan session</AppButton>
- <AppButton onClick={()=>setGoalDraft({date:selected})}>Add goal</AppButton></div>
- <DayGoals goals={sortedGoals} date={selected} onEdit={setGoalDraft}/>
- <DayActivities today={today} hasGoals={goalsOn(goals,selected).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={selected} cycleId={cycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
-                    if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
-                      await api(`assessments/${a.id}/`, 'DELETE');
-                      await refresh();
-                    });
-                  }} onReorder={items => run(async () => {
-                    await api('day-order/', 'PUT', {
-                      date: selected,
-                      items
-                    });
-                    await refresh();
-                  })} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} /></>}</> : <div className="empty"><p>Select a day to plan a workout, climbing session, or assessment.</p></div>}</div></div></aside>}</div></>}
+                }} />}<div hidden={calendarTab !== 'day'}>{selected ? <><h2>{longDate(selected)}</h2>{renderDay(selected)}</> : <div className="empty"><p>Select a day to plan a workout, climbing session, or assessment.</p></div>}</div></div></aside>}</div></>}
   <div hidden={page !== 'planner'}><WorkoutBuilder key={user} workouts={workouts} refresh={refresh} /></div>
   {page==='session'&&active?.status==='in_progress'&&<div className="flex justify-end mb-2"><AppButton variant="ghost" size="sm" disabled={busy} onClick={()=>abortSession(active)}>Abort session</AppButton></div>}
   {page === 'session' && active && active.kind!=='climbing' && <section className="session"><AppButton className="text-button" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="mono">{longDate(active.date)} · {active.results.filter(r => r.done).length}/{active.exercises.length} complete</p><AppProgress max={active.exercises.length} value={active.results.filter(r => r.done).length} /><WorkoutTimer key={active.id} user={user} session={active} disabled={busy} onChange={timer => setActive(a => ({
@@ -486,7 +497,15 @@ export default function App() {
   {page==='profile'&&<Profile/>}
   {mediumPlan&&<ChooseMedium session={mediumPlan} error={error} onClose={()=>{setError('');setMediumPlan(null);}} onBegin={data=>begin(mediumPlan,false,data)}/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onCalendar={date=>{nav('calendar');if(typeof date==='string'){setPlanning(true);setSelected(date);setMonth(new Date(date+'T12:00:00'));setMobileDetail(true);setCalendarTab('day');}}} /></>}
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!homeDay||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onDay={(date,focus,add=false)=>{setHomeDay({date,focus});setPlanning(add);setError('');}} />
+    {homeDay&&<Dialog open onOpenChange={open=>{if(!open){setHomeDay(null);setPlanning(false);}}}>
+      <DialogContent className="grid-cols-1 sm:max-w-xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6" aria-describedby={undefined}>
+        <DialogHeader className="text-left pr-6"><DialogTitle>{longDate(homeDay.date)}</DialogTitle></DialogHeader>
+        {notice}
+        <div>{renderDay(homeDay.date,homeDay.focus)}</div>
+      </DialogContent>
+    </Dialog>}
+  </>}
   {goalDraft&&<GoalDialog goal={goalDraft} onClose={()=>setGoalDraft(null)} onSaved={saveGoal}/>}
   {assessmentDraft && <AssessmentDialog record={assessmentDraft} cycles={cycles} cycleId={cycleId} onClose={() => setAssessmentDraft(null)} onChanged={refresh} />}
   </main></div>;

@@ -17,6 +17,31 @@ class ChartAggregationTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
+    def test_scope_and_medium_filter_completed_activities_without_expanding_climbs(self):
+        board=dict(kind='climbing',climbing_type='bouldering',climbing_location='board',
+                   climbing_scope='4x4',scope_name='4x4',actual_minutes=55)
+        self.session(**board,board_type='kilter',climbs=[{'grade':'V4'}]*12,
+                     timer={'started_at':1,'elapsed_ms':1800000})
+        self.session(**board,board_type='moon')
+        self.session(kind='climbing',climbing_type='bouldering',climbing_location='indoor',actual_minutes=12)
+        self.session(kind='climbing',climbing_type='sport',climbing_location='outdoor',actual_minutes=20,
+                     climbing_scope='custom:7',scope_name='Links')
+        self.session(actual_minutes=15)
+        self.assertEqual(self.query(medium='board',board='kilter',scope='4x4')['data'],
+                         [dict(label='Bouldering',value=30,count=1)])
+        self.assertEqual(self.query(discipline='bouldering')['allocated_minutes'],97)
+        self.assertEqual(self.query(scope='open')['allocated_minutes'],12)
+        self.assertEqual(self.query(scope='custom:7',discipline='rope')['allocated_minutes'],20)
+        self.assertEqual(self.query(scope='4x4',medium='outdoor')['data'],[])
+        self.assertEqual(self.chart('time','scope')['allocated_minutes'],117)
+        counts=self.chart('count','scope')
+        self.assertEqual({r['label']:r['value'] for r in counts['data']},{'4x4':2,'Open climbing':1,'Links':1})
+        self.assertEqual(counts['unit'],'activities')
+        self.assertEqual(self.chart('sessions','day')['data'][0]['value'],5)
+        for filters in [dict(board='invalid'),dict(board='moon',medium='indoor'),dict(medium='board',discipline='rope')]:
+            payload=dict(metric='count',group='scope',end='2026-12-31',**filters)
+            self.assertEqual(self.client.post('/api/analytics/',payload,format='json').status_code,400)
+
     def test_oversized_warmup_never_inflates_chart_after_timer_correction(self):
         timer = dict(started_at=1000, elapsed_ms=1800000, stopped_at=1801000, running_since=None,
                      exercise_ms={'warm':1536*60000,'other':600000})
@@ -94,6 +119,8 @@ class ChartAggregationTests(TestCase):
     def test_separate_indicator_settings(self):
         keys=['next','upcoming','progress','sessions','time','rpe','goal','prs','history']
         settings={'period':'28days','start':None,'end':None,'order':keys,'visible':keys,'widths':{'sessions':'third','time':'third','rpe':'third'},'widgetPeriods':{'rpe':{'period':'week','start':None,'end':None}}}
+        settings['charts']=[dict(id='board',title='Projects',metric='count',group='scope',type='bar',
+                                 discipline='bouldering',medium='board',board='kilter',scope='4x4')]
         response=self.client.put('/api/dashboard-preferences/',settings,format='json')
         self.assertEqual(response.status_code,200,response.data)
         self.assertEqual(self.client.get('/api/dashboard-preferences/').data,settings)

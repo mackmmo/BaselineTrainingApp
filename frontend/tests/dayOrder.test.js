@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayActivities, moveItem} from '../src/features/calendar/dayOrder.js';
+import {dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek} from '../src/features/calendar/dayOrder.js';
 
 test('mixed day ordering keeps session and assessment IDs distinct and respects saved positions', () => {
   const sessions = [{id:1,date:'2026-12-09',position:2}, {id:2,date:'2026-12-10',position:0}];
@@ -10,4 +10,23 @@ test('mixed day ordering keeps session and assessment IDs distinct and respects 
   assert.deepEqual(moveItem(rows, 1, 0).map(x => x.key), ['session-1','assessment-1']);
   assert.equal(rows[0].key, 'assessment-1');
   assert.deepEqual(moveItem(rows, 0, -1), rows);
+});
+
+test('week navigation keeps the weekday through month and year boundaries',()=>{
+  assert.equal(shiftWeek('2026-12-28',1),'2027-01-04');
+  assert.equal(shiftWeek('2027-01-04',-1),'2026-12-28');
+});
+test('adding a workout picks the first planned training record in day order',()=>{
+  const date='2026-12-12';
+  const rows=['completed','in_progress','planned','planned','planned'].map((status,id)=>({date,id,status,position:id}));
+  rows[2].kind='climbing';
+  rows[4].position=1;
+  assert.equal(plannedTraining(rows,date).id,4);
+  assert.equal(plannedTraining(rows.slice(0,3),date),undefined);
+  assert.equal(plannedTraining(rows,'2026-12-13'),undefined);
+});
+test('weekly workout rows keep their IDs and exclude dropped workouts',()=>{
+  const workouts=[{id:1,name:'Pulls'},{id:2,dropped:true},{id:3,name:'Pulls'}];
+  assert.deepEqual(dayWorkouts({workouts}).map(w=>w.id),[1,3]);
+  assert.equal(dayWorkouts({kind:'climbing',name:'Limit',workouts:[]})[0].name,'Limit');
 });

@@ -30,7 +30,7 @@ export function DashboardGrid({settings,onChange,cards,sessions,assessments,rang
    :{...settings,visible:settings.visible.filter(key=>key!==editingKey)});
  }
  return <section className="dashboard-builder">
- {draft&&<WidgetSettings widget={editingKey} chart={current} draft={draft} setDraft={setDraft}
+ {draft&&<WidgetSettings sessions={sessions} widget={editingKey} chart={current} draft={draft} setDraft={setDraft}
   period={draft.widgetPeriods?.[editingKey]||draft} patchPeriod={patchPeriod}
   width={draft.widths?.[editingKey]||widthFor(editingKey)} patchChart={patchChart}
   saving={saving} error={error} onCancel={()=>{setError('');setDraft(null);setEditingKey(null);}}

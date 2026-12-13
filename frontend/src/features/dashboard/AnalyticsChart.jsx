@@ -1,4 +1,4 @@
-import {chartLabels} from './chartLabels.js';
+import {chartLabels,chartQuery} from './chartLabels.js';
 import {assessmentChartData} from './assessmentChartData.js';
 import {Button} from '../../components/ui/button.jsx';
 import React,{useEffect,useState,lazy,Suspense} from 'react';
@@ -9,9 +9,9 @@ const AssessmentPlot=lazy(()=>import('../../components/charts/AssessmentPlot.jsx
 export function AnalyticsChart({chart,sessions,assessments=[],range,controls}){
  const [result,setResult]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0);
  useEffect(()=>{if(chart.metric==='finger_strength')return;let active=true;setLoading(true);setError('');setResult(null);
- api('analytics/','POST',{metric:chart.metric,group:chart.group,climbingActivities:chart.climbingActivities,start:range.start||null,end:range.end}).then(value=>{if(active)setResult(value);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
- return ()=>{active=false;};},[chart.metric,chart.group,chart.climbingActivities,range.start,range.end,sessions,retry]);
- const {title,summary,detail}=chartLabels(chart);
+ api('analytics/','POST',chartQuery(chart,range)).then(value=>{if(active)setResult(value);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
+ return ()=>{active=false;};},[chart.metric,chart.group,chart.climbingActivities,chart.discipline,chart.scope,chart.medium,chart.board,range.start,range.end,sessions,retry]);
+ const {title,summary,detail}=chartLabels(chart,sessions);
  const heading=<><h2>{title}</h2><p className="text-xs text-muted-foreground">{range.label} · {summary}</p><p className="text-xs text-muted-foreground">{detail}</p></>;
  if(chart.metric==='finger_strength'){
   const result=assessmentChartData(assessments,chart,range);

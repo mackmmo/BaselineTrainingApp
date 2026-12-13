@@ -9,7 +9,7 @@ import { ExerciseInfo } from '../workouts/ExerciseInfo.jsx';
 import { moveItem } from '../calendar/dayOrder.js';
 export function SessionExercises({
   session,
-  focusedId,
+  focusedId, compact=false,
   busy,
   onReorder,
   onDelete,
@@ -38,7 +38,7 @@ export function SessionExercises({
         e
       }) => block.id == null || e.workout_id === block.id);
       return <section className="session-workout" key={block.id || 'legacy'}>
-     <div className="home-card-line"><strong>{focusedId?block.exercises.length+(block.exercises.length===1?' exercise':' exercises'):block.name}{block.dropped ? ' · Dropped' : ''}</strong>{editable && !block.dropped && onWorkouts && <AppButton type="button" className="text-button danger" disabled={busy} onClick={() => onWorkouts(session, {
+     <div className="home-card-line">{(!compact||!focusedId&&blocks.length>1)&&<strong>{focusedId?block.exercises.length+(block.exercises.length===1?' exercise':' exercises'):block.name}{block.dropped ? ' · Dropped' : ''}</strong>}{editable && !block.dropped && onWorkouts && <AppButton type="button" className="text-button danger" disabled={busy} onClick={() => onWorkouts(session, {
             operation: 'drop',
             id: block.id
           })}>Drop workout</AppButton>}</div>
