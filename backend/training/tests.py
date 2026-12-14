@@ -217,7 +217,9 @@ class AssessmentTests(TestCase):
         updated=self.client.patch(url,{'measurement':'ten_second','duration_seconds':10,'left_load':0},format='json')
         self.assertEqual(updated.status_code,200)
         self.assertEqual(updated.data['left_load'],'0.00')
-        scheduled=self.client.post('/api/assessments/',{**payload,'status':'planned','left_load':None,'right_load':None},format='json')
+        plan={**payload,'status':'planned','left_load':None,'right_load':None}
+        self.assertEqual(self.client.post('/api/assessments/',plan,format='json').status_code,400)
+        scheduled=self.client.post('/api/assessments/',{**plan,'date':'2027-01-15'},format='json')
         self.assertEqual(scheduled.status_code,201)
         scheduled_url=f"/api/assessments/{scheduled.data['id']}/"
         self.assertEqual(self.client.patch(scheduled_url,{'status':'completed','left_load':30},format='json').status_code,400)
@@ -391,6 +393,28 @@ class SessionStructureTests(TestCase):
         self.assertEqual(created.status_code,201,created.data)
         self.session = created.data
         self.url = f"/api/sessions/{self.session['id']}/"
+
+    def test_completed_day_blocks_climbing_and_assessment_scheduling(self):
+        day = self.session['date']
+        climb = dict(kind='climbing', climbing_location='indoor', climbing_type='bouldering')
+        test = dict(protocol='force_sensor', measurement='peak_force', status='planned',
+                    hand='separate', grip='Half crimp', edge_mm=20, unit='kg')
+        assessments = '/api/assessments/'
+        existing = self.client.post(assessments, dict(test,date=day),format='json')
+        self.assertEqual(existing.status_code,201,existing.data)
+        Session.objects.filter(pk=self.session['id']).update(status='completed')
+        for url, data in [('/api/sessions/',climb),(assessments,test)]:
+            blocked = self.client.post(url,dict(data,date=day),format='json')
+            self.assertEqual(blocked.status_code,400,blocked.data)
+            other = self.client.post(url,dict(data,date='2026-12-11'),format='json')
+            self.assertEqual(other.status_code,201,other.data)
+            moved = self.client.patch(f"{url}{other.data['id']}/",{'date':day},format='json')
+            self.assertEqual(moved.status_code,400,moved.data)
+        results = dict(status='completed',date=day,left_load=20,right_load=22)
+        saved = self.client.patch(f"{assessments}{existing.data['id']}/",results,format='json')
+        self.assertEqual(saved.status_code,200,saved.data)
+        separate = self.client.post('/api/sessions/',dict(climb,date=day,start_now=True),format='json')
+        self.assertEqual(separate.status_code,201,separate.data)
 
     def test_completed_day_rejects_planned_workouts_but_allows_separate_unplanned_session(self):
         Session.objects.filter(pk=self.session['id']).update(status='completed')

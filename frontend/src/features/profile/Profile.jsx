@@ -13,7 +13,7 @@ export function Profile(){
    <div className="grid grid-cols-2 gap-3"><AppLabel>First name<AppInput maxLength={150} value={profile.first_name} onChange={e=>change({first_name:e.target.value})}/></AppLabel><AppLabel>Last name<AppInput maxLength={150} value={profile.last_name} onChange={e=>change({last_name:e.target.value})}/></AppLabel></div>
    <AppLabel>Email<AppInput type="email" value={profile.email} onChange={e=>change({email:e.target.value})}/></AppLabel>
    <div className="grid grid-cols-2 gap-3"><AppLabel>Bodyweight<AppInput type="number" min="0.01" max="9999.99" step="0.01" value={profile.weight} onChange={e=>change({weight:e.target.value})}/></AppLabel><AppLabel>Unit<AppSelect value={profile.weight_unit} onChange={e=>{const unit=e.target.value;change({weight_unit:unit,weight:profile.weight===''?'':(Number(profile.weight)*(unit==='lb'?2.2046226218:1/2.2046226218)).toFixed(2)});}}><option value="kg">kg</option><option value="lb">lb</option></AppSelect></AppLabel></div>
-   <p className="text-xs text-muted-foreground">Used to prefill today's assessment bodyweight. Past assessments keep their recorded weight.</p>
+   <p className="text-xs text-muted-foreground">Changing your weight recalculates strength to weight for all assessment dates.</p>
    <Button type="submit">{busy?'Saving…':'Save profile'}</Button>{saved&&<p role="status" className="text-sm">Profile saved.</p>}
   </fieldset>
  </form>}</AppCard>;

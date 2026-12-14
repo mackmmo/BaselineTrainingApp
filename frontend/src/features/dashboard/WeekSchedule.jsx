@@ -32,7 +32,7 @@ export function WeekSchedule({selectedDate,selectDate,dayRef,sessions,assessment
      return <Button key={day.date} onClick={()=>selectDate(day.date)} type="button" variant="ghost" className="week-strip-day" aria-label={`${weekday} ${dateLabel(day.date)}, ${day.sessions.length?`${formatDuration(totals[index])}${missing?', some durations not set':''}`:tests?'':'no sessions'}${tests?(day.sessions.length?', ':'')+tests+(tests===1?' assessment':' assessments'):''}`} aria-pressed={day===selected} aria-current={day.date===today?'date':undefined}>
       <span className="week-strip-weekday">{weekday}</span>
       <span className="week-strip-ring">
-       <svg viewBox="0 0 40 40" className="size-full" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".12"/>{totals[index]>0&&<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength="100" strokeDasharray={`${totals[index]/maximum*100} 100`} strokeLinecap="round" transform="rotate(-90 20 20)"/>}</svg>
+       <svg viewBox="0 0 40 40" className="size-full" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="3.25" opacity=".15"/>{totals[index]>0&&<circle cx="20" cy="20" r="17" fill="none" stroke="var(--arc)" strokeWidth="3.25" pathLength="100" strokeDasharray={`${totals[index]/maximum*100} 100`} strokeLinecap="round" transform="rotate(-90 20 20)"/>}</svg>
        <span>{Number(day.date.slice(-2))}</span>
       </span>
       <span className={`week-strip-dot ${day.date===today?'is-today':''}`} aria-hidden="true"/>

@@ -129,6 +129,7 @@ class ClimbingSessionTests(TestCase):
         self.assertEqual(stats.data['data'][0]['value'], 35)
 
     def test_board_planning_and_live_log(self):
+        gym = self.create().data
         payload = dict(date='2026-12-10', kind='climbing', climbing_location='board', climbing_type='bouldering')
         for invalid in [{}, {'board_type':'unknown'}, {'board_type':'moon','climbing_location':'indoor'},
                         {'board_type':'moon','climbing_type':'rope'}]:
@@ -160,7 +161,6 @@ class ClimbingSessionTests(TestCase):
         stats = self.client.post('/api/analytics/',dict(metric='time',group='activity',end='2026-12-10'),format='json')
         self.assertEqual(stats.data['data'][0]['label'], 'Bouldering')
         self.assertEqual(stats.data['data'][0]['value'], 30)
-        gym = self.create().data
         self.client.patch(f"/api/sessions/{gym['id']}/",dict(status='completed',effort=3,actual_minutes=60),format='json')
         for metric, group, expected in [('time','activity',30),('count','activity',1),('sessions','day',1),('rpe','day',6)]:
             query = dict(metric=metric,group=group,end='2026-12-10',climbingActivities=['board:moon'])
@@ -182,8 +182,8 @@ class ClimbingSessionTests(TestCase):
         self.assertEqual(self.create('outdoor','rope').status_code,400)
 
     def test_complete_with_routes_or_skip_and_analytics(self):
-        for climbs in [[],[{'name':'Test route','grade':'5.10a','grade_system':'yds','attempts':2,'quantity':1,'outcome':'sent'}]]:
-            session=self.create('outdoor','sport').data
+        sessions=[self.create('outdoor','sport').data for _ in range(2)]
+        for session,climbs in zip(sessions,[[],[{'name':'Test route','grade':'5.10a','grade_system':'yds','attempts':2,'quantity':1,'outcome':'sent'}]]):
             url=f"/api/sessions/{session['id']}/"
             response=self.client.patch(url,{'status':'completed','actual_minutes':60,'effort':6,'climbs':climbs},format='json')
             self.assertEqual(response.status_code,200,response.data)
@@ -206,6 +206,8 @@ class ClimbingSessionTests(TestCase):
         self.assertEqual(self.client.patch(url,{'climbs':[row]},format='json').status_code,404)
 
     def test_climbing_time_and_counts_group_by_type(self):
+        # Keep one planned session throughout the day. It must not count.
+        self.assertEqual(self.create('indoor','bouldering').status_code,201)
         for location,style,minutes in [('indoor','bouldering',10),('outdoor','bouldering',20),('indoor','rope',30),('outdoor','sport',40),('outdoor','trad',50)]:
             item=self.create(location,style).data
             session=Session.objects.get(pk=item['id'])
@@ -215,7 +217,6 @@ class ClimbingSessionTests(TestCase):
                 # Recorded timer takes precedence over the manual total.
                 session.timer={'started_at':1000,'elapsed_ms':3600000}
             session.save()
-        self.create('indoor','bouldering')  # Planned sessions do not count.
         for group in ['activity','exercise','workout','category']:
             for metric,expected in [('time',{'Bouldering':30,'Rope climbing':30,'Sport climbing':40,'Trad climbing':60}),('count',{'Bouldering':2,'Rope climbing':1,'Sport climbing':1,'Trad climbing':1})]:
                 with self.subTest(group=group,metric=metric):

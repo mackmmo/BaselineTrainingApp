@@ -18,8 +18,9 @@ export function daySessions(sessions,date) {
   return dayActivities(sessions,[],date).map(item=>item.record);
 }
 
-export function dayCompleted(sessions,date) {
-  const items=sessions.filter(s=>s.date===date);
+export function dayCompleted(sessions,date,assessments=[]) {
+  const training=sessions.filter(s=>s.date===date);
+  const items=training.length?training:assessments.filter(a=>a.date===date);
   return items.length>0 && items.every(s=>s.status==='completed');
 }
 

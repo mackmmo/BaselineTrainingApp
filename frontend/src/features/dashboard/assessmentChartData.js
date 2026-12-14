@@ -13,15 +13,19 @@ function relativeScale(data,series){
  return {domain:[ticks[0],ticks[5]],ticks};
 }
 
-export function assessmentChartData(assessments,chart,range){
- const hand=chart.hand_display||'separate',relative=chart.strength_mode==='relative',unit=chart.unit||'kg';
+export function assessmentChartData(assessments,chart,range,profile){
+ const hand=chart.hand_display||'separate',relative=chart.strength_mode==='relative',unit=relative?profile?.weight_unit:chart.unit||'kg';
+ const weight=Number(profile?.weight);
  const series=hand==='separate'?{left:'Left',right:'Right'}:hand==='combined'?{combined:'Left + right'}:{[hand]:hand==='left'?'Left':'Right'};
- const buckets=new Map();let missingWeight=0;
+ const buckets=new Map();
+ if(relative&&(!Number.isFinite(weight)||weight<=0||!['kg','lb'].includes(unit))){
+  return {data:[],series,missingWeight:true,scale:null,unit:'% BW'};
+ }
  for(const a of assessments){
   if(a.status!=='completed'||a.protocol!=='force_sensor'||a.measurement!==(chart.measurement||'ten_second')||a.date>range.end||(range.start&&a.date<range.start))continue;
   if(a.grip.trim().toLowerCase()!==(chart.grip||'Half crimp').trim().toLowerCase()||Number(a.edge_mm)!==Number(chart.edge_mm||20))continue;
-  if(relative&&!(Number(a.bodyweight)>0)){missingWeight++;continue;}
-  const result=value=>value==null||value===''?null:relative?Number(value)/Number(a.bodyweight):Number(value)*(a.unit===unit?1:unit==='lb'?poundsPerKg:1/poundsPerKg);
+  const conversion=a.unit===unit?1:unit==='lb'?poundsPerKg:1/poundsPerKg;
+  const result=value=>value==null||value===''?null:Number(value)*conversion/(relative?weight:1);
   const left=result(a.hand==='separate'?a.left_load:a.hand==='left'?a.load:null),right=result(a.hand==='separate'?a.right_load:a.hand==='right'?a.load:null);
   const values=hand==='combined'?{combined:left!==null&&right!==null?left+right:null}:{left,right};
   let label=a.date;
@@ -34,5 +38,5 @@ export function assessmentChartData(assessments,chart,range){
  }
  const data=[...buckets.values()].sort((a,b)=>a.label.localeCompare(b.label)).map(b=>({label:b.label,...Object.fromEntries(Object.keys(series).map(key=>[key,b.counts[key]?b.sums[key]/b.counts[key]:null]))}));
  const scale=relative?relativeScale(data,series):null;
- return {data,series,missingWeight,scale,unit:relative?'% BW':unit==='kg'?'kgf':'lbf'};
+ return {data,series,missingWeight:false,scale,unit:relative?'% BW':unit==='kg'?'kgf':'lbf'};
 }

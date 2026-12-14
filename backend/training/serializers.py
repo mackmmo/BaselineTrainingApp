@@ -153,6 +153,18 @@ class ClimbSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1, max_value=999, default=1)
     outcome = serializers.ChoiceField(choices=['attempted','sent','flash','onsight','redpoint'], default='redpoint')
 
+def validate_schedule_date(serializer, attrs):
+    day = attrs.get('date')
+    if not day or (serializer.instance and serializer.instance.date == day):
+        return  # Existing activities can still be finished or corrected.
+    user = serializer.context['request'].user
+    states = set(Session.objects.filter(user=user, date=day).values_list('status', flat=True))
+    if not states:
+        states = set(Assessment.objects.filter(user=user, date=day).values_list('status', flat=True))
+    if states == {'completed'}:
+        raise serializers.ValidationError('This day is complete. Choose another date to schedule an activity.')
+
+
 class SessionSerializer(serializers.ModelSerializer):
     scope_params = ScopeParameters(required=False)
     start_now = serializers.BooleanField(write_only=True, required=False)
@@ -245,15 +257,9 @@ class SessionSerializer(serializers.ModelSerializer):
         kind = attrs.get('kind', getattr(self.instance,'kind','training'))
         if 'start_now' in attrs and self.instance:
             raise serializers.ValidationError('Start now is only available for new sessions.')
+        if not attrs.get('start_now'):
+            validate_schedule_date(self, attrs)
         if kind != 'climbing':
-            date = attrs.get('date')
-            adding = not self.instance and not attrs.get('start_now')
-            moving = self.instance and self.instance.status == 'planned' and date != self.instance.date
-            if date and (adding or moving):
-                states = set(Session.objects.filter(user=self.context['request'].user, date=date)
-                             .values_list('status', flat=True))
-                if states == {'completed'}:
-                    raise serializers.ValidationError('This day is complete. Choose another date for the workout.')
             attrs.pop('minutes', None)  # Training duration is derived from workout snapshots.
         if self.instance and kind != self.instance.kind:
             raise serializers.ValidationError('Session type cannot be changed.')
@@ -377,6 +383,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Invalid cycle.')
         return value
     def validate(self, attrs):
+        validate_schedule_date(self, attrs)
         def value(key):
             return attrs.get(key, getattr(self.instance, key, None))
         required_dimensions = ['edge_mm'] if value('measurement') == 'peak_force' else ['edge_mm', 'duration_seconds']

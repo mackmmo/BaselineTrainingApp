@@ -6,7 +6,7 @@ import {api} from '../../lib/api.js';
 import {AppCard} from '../../components/app-ui.jsx';
 import {DataChart} from '../../components/charts/DataChart.jsx';
 const AssessmentPlot=lazy(()=>import('../../components/charts/AssessmentPlot.jsx'));
-export function AnalyticsChart({chart,sessions,assessments=[],range,controls}){
+export function AnalyticsChart({chart,sessions,assessments=[],range,controls,profile,retryProfile}){
  const [result,setResult]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0);
  useEffect(()=>{if(chart.metric==='finger_strength')return;let active=true;setLoading(true);setError('');setResult(null);
  api('analytics/','POST',chartQuery(chart,range)).then(value=>{if(active)setResult(value);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
@@ -14,8 +14,13 @@ export function AnalyticsChart({chart,sessions,assessments=[],range,controls}){
  const {title,summary,detail}=chartLabels(chart,sessions);
  const heading=<><h2>{title}</h2><p className="text-xs text-muted-foreground">{range.label} · {summary}</p><p className="text-xs text-muted-foreground">{detail}</p></>;
  if(chart.metric==='finger_strength'){
-  const result=assessmentChartData(assessments,chart,range);
-  return <AppCard className="panel" as="section">{controls}{heading}{result.missingWeight>0&&<p className="text-xs text-muted-foreground">{result.missingWeight} assessments missing bodyweight omitted.</p>}{result.data.length?<Suspense fallback={<p>Loading chart…</p>}><AssessmentPlot {...result} type={chart.type==='bar'?'bar':'line'}/></Suspense>:<p className="py-6 text-sm text-muted-foreground">No matching assessments in this period.</p>}</AppCard>;
+  const result=assessmentChartData(assessments,chart,range,profile);
+  if(result.missingWeight)return <AppCard className="panel" as="section">{controls}{heading}
+   {!profile?<p role="status">Loading profile…</p>:profile.failed?
+    <div role="alert">Couldn’t load profile weight. <Button size="sm" onClick={retryProfile}>Retry</Button></div>:
+    <p>Set your bodyweight in Profile to see strength to weight.</p>}
+  </AppCard>;
+  return <AppCard className="panel" as="section">{controls}{heading}{chart.strength_mode==='relative'&&<p className="text-xs text-muted-foreground">Profile weight · {Number(profile.weight)} {profile.weight_unit}</p>}{result.data.length?<Suspense fallback={<p>Loading chart…</p>}><AssessmentPlot {...result} type={chart.type==='bar'?'bar':'line'}/></Suspense>:<p className="py-6 text-sm text-muted-foreground">No matching assessments in this period.</p>}</AppCard>;
  }
  const data=result?.data||[];
  const unit=result?.unit||(chart.metric==='time'?'min':chart.metric==='rpe'?'RPE':chart.metric==='count'?'count':'sessions');

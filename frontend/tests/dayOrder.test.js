@@ -70,6 +70,9 @@ test('only a fully completed day locks scheduled workouts',()=>{
  const date='2026-12-13';
  const done={date,status:'completed'};
  assert.equal(dayCompleted([],date),false);
+ assert.equal(dayCompleted([],date,[done]),true);
+ assert.equal(dayCompleted([],date,[{date,status:'planned'}]),false);
+ assert.equal(dayCompleted([done],date,[{date,status:'planned'}]),true);
  assert.equal(dayCompleted([done,{...done,kind:'climbing'}],date),true);
  assert.equal(dayCompleted([done,{date:'2026-12-14',status:'planned'}],date),true);
  for(const status of ['planned','in_progress']){

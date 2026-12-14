@@ -113,15 +113,15 @@ export default function App() {
       setMobileDetail(true);
     }
   }
+  const scheduleDate=calendarView==='month'&&selected?.startsWith(dateKey(month).slice(0,7))
+    ?selected:dateKey(new Date(month.getFullYear(),month.getMonth(),1));
   function openSchedule(tab){
     if(tab==='goal'){
       const date=selected&&selected.slice(0,7)===dateKey(month).slice(0,7)?selected:dateKey(new Date(month.getFullYear(),month.getMonth(),1));
       setGoalDraft({date});
       return;
     }
-    if(calendarView!=='month'||!selected||!selected.startsWith(dateKey(month).slice(0,7))){
-      setSelected(dateKey(new Date(month.getFullYear(),month.getMonth(),1)));
-    }
+    setSelected(scheduleDate);
     setCalendarView('month');
     setPlanning(tab==='limit'?'limit':tab==='day');
     setRangeAnchor(null);
@@ -440,14 +440,15 @@ export default function App() {
       <DayActivities summary key={date} date={date} sessions={sessions} assessments={assessments}
        hasGoals={goalsOn(goals,date).length>0} busy={busy} onReorder={reorderDay}/>
     </>;
+    const completedDay=dayCompleted(sessions,date,assessments);
     const dayCycles=cycle?[cycle]:cycles;
     const dayCycleId=cycleId;
     return <><div className="selected-blocks">{blocksOnDate(dayCycles, date).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
                       }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
- <DayPlanner completed={dayCompleted(sessions,date)} key={date+':'+dayCycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={shown} date={date} cycleId={dayCycleId} workouts={workouts}
+ <DayPlanner completed={completedDay} key={date+':'+dayCycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={shown} date={date} cycleId={dayCycleId} workouts={workouts}
  onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
- <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Add activity</AppButton>
+ <div className="my-3 flex gap-2">{!completedDay&&<AppButton className="primary" onClick={()=>setPlanning(true)}>Add activity</AppButton>}
  <AppButton onClick={()=>setGoalDraft({date})}>Add goal</AppButton></div>
  <DayGoals goals={sortedGoals} date={date} onEdit={setGoalDraft}/>
  <DayActivities onDeletePlan={deletePlannedDay} key={date+dayCycleId} today={today} hasGoals={goalsOn(goals,date).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={date} cycleId={dayCycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
@@ -483,7 +484,7 @@ export default function App() {
         setActive(null);
         setCycleId('');
         setPage('overview');
-      })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1 className={page==='session'?'session-main-title':undefined}>{page === 'calendar' ? 'Scheduler' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active ? sessionActivityTitle(active) : 'Session'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page==='calendar'&&<><ScheduleMenu onChoose={openSchedule}/>{cycles.length>0&&<AppLabel className="cycle-picker"><AppSelect aria-label="Training cycle" value={cycleId} onChange={e=>{const id=e.target.value;setCycleId(id);const chosen=cycles.find(c=>String(c.id)===id);if(chosen){setMonth(new Date(chosen.start+'T12:00:00'));setSelected(chosen.start);}}}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel>}</>}</div>
+      })}/><main className={page === 'planner' ? 'planner-page' : ''}>{notice}<div className={page === 'overview' ? 'page-heading home-landing-header' : 'page-heading'} hidden={page === 'planner'}><div><h1 className={page==='session'?'session-main-title':undefined}>{page === 'calendar' ? 'Scheduler' : page === 'planner' ? 'Workouts' : page==='profile'?'Profile':page==='health'?'Health check':page === 'overview' ? `Welcome back, ${user}` : active ? sessionActivityTitle(active) : 'Session'}</h1>{page==='overview'&&<><p className="home-date">{longDate(today)}</p></>}</div>{page==='calendar'&&<><ScheduleMenu completed={dayCompleted(sessions,scheduleDate,assessments)} onChoose={openSchedule}/>{cycles.length>0&&<AppLabel className="cycle-picker"><AppSelect aria-label="Training cycle" value={cycleId} onChange={e=>{const id=e.target.value;setCycleId(id);const chosen=cycles.find(c=>String(c.id)===id);if(chosen){setMonth(new Date(chosen.start+'T12:00:00'));setSelected(chosen.start);}}}><option value="">All training</option>{cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect></AppLabel>}</>}</div>
   {page === 'calendar' && <><div className={'calendar-layout '+(calendarView!=='month'?'calendar-overview ':'') + (selected ? 'has-selection' : '')}><TrainingCalendar goals={sortedGoals} onGoal={setGoalDraft} month={month} setMonth={setMonth} selected={selected} onPick={pickCalendarDay} sessions={shown} assessments={shownAssessments} cycles={cycle ? [cycle] : cycles} calendarTab={calendarTab} view={calendarView} setView={changeView} onOpenMonth={date=>{setMonth(date);setSelected(dateKey(date));changeView('month');}} cycleRange={cycleRange} rangeAnchor={rangeAnchor} />{calendarView==='month'&&<aside className="detail">{calendarTab==='cycles'&&<AppButton variant="link" className="max-[700px]:hidden px-0" onClick={()=>changeView("month")}>← Day schedule</AppButton>}{!planning&&<AppButton type="button" className="mobile-detail-back min-[701px]:hidden" onClick={() => {setMobileDetail(false);setPlanning(false);setCalendarTab("day");setRangeAnchor(null);}}>← Back to scheduler</AppButton>}<div className="calendar-panel-body">{calendarTab==='cycles'&&<BlockManager mode={cycleMode} onMode={setCycleMode} onPickDates={()=>setMobileDetail(false)} cycles={cycles} onChanged={refresh} range={cycleRange} picking={!!rangeAnchor} onRangeChange={r => {
                   setCycleRange(r);
                   setRangeAnchor(null);
