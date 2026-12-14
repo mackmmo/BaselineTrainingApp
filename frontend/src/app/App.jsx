@@ -88,6 +88,13 @@ export default function App() {
     [page, setPage] = useState('overview'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const [completedId,setCompletedId]=useState(null);
+  useEffect(()=>{
+    if(page==='overview'&&completedId!==null){
+      const timeout=setTimeout(()=>setCompletedId(null),1500);
+      return ()=>clearTimeout(timeout);
+    }
+  },[page,completedId]);
   const [workouts, setWorkouts] = useState([]),
     [sessions, setSessions] = useState([]),
     [cycles, setCycles] = useState([]),
@@ -346,7 +353,9 @@ export default function App() {
         timer
       });
       setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
+      if(!finish&&saved.id===completedId)setCompletedId(null);
       if (finish) {
+        if(active.status!=='completed')setCompletedId(saved.id);
         setRatingOpen(false);
         setClimbingComplete(false);
         setSelected(saved.date);
@@ -480,6 +489,7 @@ export default function App() {
   return <div className={'app ' + (page === 'calendar' ? 'calendar-app ' + (mobileDetail ? 'mobile-detail-open' : '') : '')}><AppNavigation page={page} onNavigate={nav} busy={busy} onSignOut={() => run(async () => {
         await api('auth/', 'DELETE');
         setGoals([]);setGoalDraft(null);
+        setCompletedId(null);
         setUser(null);
         setActive(null);
         setCycleId('');
@@ -525,7 +535,7 @@ export default function App() {
   {page==='profile'&&<Profile/>}
   {mediumPlan&&<ChooseMedium session={mediumPlan} error={error} onClose={()=>{setError('');setMediumPlan(null);}} onBegin={data=>begin(mediumPlan,false,data)}/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||planning||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard renderDay={renderDay} onEditDay={editScheduledDay} goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} />
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||planning||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard completedId={completedId} renderDay={renderDay} onEditDay={editScheduledDay} goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} />
   </>}
   {goalDraft&&<GoalDialog goal={goalDraft} onClose={()=>setGoalDraft(null)} onSaved={saveGoal}/>}
   {assessmentDraft && <AssessmentDialog record={assessmentDraft} cycles={cycles} cycleId={cycleId} onClose={() => setAssessmentDraft(null)} onChanged={refresh} />}

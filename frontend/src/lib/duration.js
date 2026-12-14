@@ -28,3 +28,8 @@ export function dayDuration(sessions) {
  const logged=sessions.every(s=>s.status==='completed'&&(s.actual_minutes>0||s.timer?.elapsed_ms>0));
  return {label:logged?'Logged total':'Est. total',value:formatDuration(minutes)};
 }
+
+export function weeklyShares(dailyMinutes) {
+ const total=dailyMinutes.reduce((sum,minutes)=>sum+minutes,0);
+ return dailyMinutes.map(minutes=>total>0?minutes/total:0);
+}

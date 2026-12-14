@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {WeekSchedule} from '../src/features/dashboard/WeekSchedule.jsx';
-import {SessionInspect} from '../src/features/sessions/SessionInspect.jsx';
+import {Button} from '../src/components/ui/button.jsx';
 import {TooltipProvider} from '../src/components/ui/tooltip.jsx';
 import {weekDates} from '../src/features/dashboard/homeData.js';
 import '../src/styles/theme.css';
@@ -16,7 +16,26 @@ const sessions=[
  [6,'Outdoor sport climbing',240,'climbing'],
 ].map(([day,name,minutes,kind],index)=>({id:index+1,date:days[day],name,minutes,kind,status:'planned',exercises:[],results:[],...(kind==='climbing'?{climbing_location:day===6?'outdoor':'indoor',climbing_type:day===6?'sport':day===1?'bouldering':'rope',climbs:[]}:{workouts:[{id:index+1,name,minutes,exercises:[],results:[]}]})}));
 function Preview(){
- const [inspect,setInspect]=useState(null);
- return <TooltipProvider><main className="mx-auto max-w-2xl p-4 sm:p-8"><p className="mb-4 text-xs text-muted-foreground">Local layout preview · sample sessions</p><section className="rounded-xl border bg-card p-4 sm:p-5"><WeekSchedule sessions={sessions} today={today} onInspect={id=>setInspect(sessions.find(s=>s.id===id))}/></section>{inspect&&<SessionInspect session={inspect} onClose={()=>setInspect(null)}/>}</main></TooltipProvider>;
+ const [selected,select]=useState(today);
+ const [replay,setReplay]=useState(0);
+ const [completed,setCompleted]=useState(null);
+ const rows=sessions.map(row=>row.id===completed?{...row,status:'completed',actual_minutes:Math.round(row.minutes*.6)}:row);
+ const selectedRows=rows.filter(row=>row.date===selected);
+ return <TooltipProvider><main className="mx-auto max-w-2xl p-4 sm:p-8">
+  <div className="mb-4 flex items-center justify-between gap-2">
+   <p className="text-xs text-muted-foreground">Local preview · sample sessions</p>
+   <Button variant="outline" size="sm" onClick={()=>{setCompleted(null);select(today);setReplay(n=>n+1);}}>Replay</Button>
+  </div>
+  <section className="rounded-xl border bg-card p-4 sm:p-5">
+   <WeekSchedule key={replay} sessions={rows} today={today} selectedDate={selected}
+    selectDate={select} completedId={completed} renderDay={()=>selectedRows.map(row=>
+     <div key={row.id} className="flex items-center justify-between py-3">
+      <strong>{row.name}</strong>
+      <Button size="sm" disabled={row.status==='completed'} onClick={()=>setCompleted(row.id)}>
+       {row.status==='completed'?'Completed':'Complete'}
+      </Button>
+     </div>)}/>
+  </section>
+ </main></TooltipProvider>;
 }
-if(import.meta.env.DEV)createRoot(document.getElementById('root')).render(<Preview/>);
+createRoot(document.getElementById('root')).render(<Preview/>);
