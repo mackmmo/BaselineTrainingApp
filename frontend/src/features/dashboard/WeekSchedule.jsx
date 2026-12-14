@@ -1,15 +1,16 @@
 import {daySessions,shiftWeek} from '../calendar/dayOrder.js';
-import {DayGoals} from '../calendar/Goals.jsx';
-import {DayActivities} from '../calendar/DayActivities.jsx';
-import {goalsOn} from '../calendar/goals.js';
 import React,{useState} from 'react';
 import {Plus,ChevronRight,ChevronLeft} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {formatDuration,sessionMinutes} from '../../lib/duration.js';
 import {weekDates} from './homeData.js';
 
-export function WeekSchedule({sessions,assessments=[],goals,onGoal,today,busy,onDay,onReorder}) {
- const [selectedDate,setSelectedDate]=useState(today);
+export function WeekSchedule({sessions,assessments=[],onGoal,today,busy,renderDay,planning,onPlan}) {
+ const [selectedDate,selectDate]=useState(today);
+ function setSelectedDate(date){
+  if(date!==selectedDate) onPlan(false);
+  selectDate(date);
+ }
  const days=weekDates(selectedDate).map(date=>({date,sessions:daySessions(sessions,date)}));
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
@@ -46,11 +47,12 @@ export function WeekSchedule({sessions,assessments=[],goals,onGoal,today,busy,on
   <div className="mt-3 border-t pt-2" aria-label="Selected day" role="region">
    <div className="flex items-center justify-between gap-2">
     <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}{selectedTotal>0&&<span className="ml-2 text-xs text-muted-foreground">{formatDuration(selectedTotal)}</span>}</span>
-    <Button variant="ghost" size="sm" onClick={()=>onDay(selected.date,null,true)}><Plus/>Add</Button>
+    {!planning&&<div className="flex items-center">
+     <Button variant="ghost" size="sm" disabled={busy} onClick={()=>onGoal({date:selected.date})}>Add goal</Button>
+     <Button variant="ghost" size="sm" disabled={busy} onClick={()=>onPlan(true)}><Plus/>Add</Button>
+    </div>}
    </div>
-   <DayGoals goals={goals} date={selected.date} onEdit={onGoal}/>
-   <DayActivities sessions={sessions} assessments={assessments} date={selected.date} today={today}
-    hasGoals={goalsOn(goals,selected.date).length>0} busy={busy} onInspect={onDay} onReorder={onReorder}/>
+   {renderDay(selected.date)}
   </div>
  </section>;
 }

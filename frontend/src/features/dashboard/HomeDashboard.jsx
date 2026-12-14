@@ -24,7 +24,7 @@ export function HomeDashboard({
   onBegin,
   onUnplanned,
   onDelete,
-  onDay,onDayOrder,
+  renderDay,planning,onPlan,
   onExerciseOrder,
   onDeleteExercise,
   onEditSession,
@@ -63,7 +63,7 @@ export function HomeDashboard({
   <Button size="sm" variant="link" className="px-0 text-xs" disabled={busy} onClick={onUnplanned}>Unplanned session <Plus aria-hidden="true"/></Button>
  </div>{next ? <><div className="home-card-line"><div><h2>{doneToday?'Next · ':''}{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button>{!upcoming&&<AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton>}</div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
- <WeekSchedule assessments={assessments} onReorder={onDayOrder} goals={goals} onGoal={onGoal} sessions={sessions} today={today} busy={busy} onDay={onDay}/></AppCard>,
+ <WeekSchedule assessments={assessments} renderDay={renderDay} planning={planning} onPlan={onPlan} onGoal={onGoal} sessions={sessions} today={today} busy={busy}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
     ...Object.fromEntries(['sessions','time','rpe'].map(key=>{
       const indicatorRange=dashboardRange(settings.widgetPeriods?.[key]||settings,today);

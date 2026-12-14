@@ -1,4 +1,3 @@
-import {Dialog,DialogContent,DialogHeader,DialogTitle} from '../components/ui/dialog.jsx';
 import {ChooseMedium} from '../features/sessions/ClimbingPlanForm.jsx';
 import {previousClimbs} from '../features/sessions/climbingScopes.js';
 import {FinishSession} from '../features/sessions/SessionEffort.jsx';
@@ -138,7 +137,6 @@ export default function App() {
     setRangeAnchor(null);
   }
   const [cycleMode,setCycleMode]=useState('manage');
-  const [homeDay,setHomeDay]=useState(null);
   const [planning,setPlanning]=useState(false);
   const [undoable,setUndoable]=useState(false);
   const [calendarTab, setCalendarTab] = useState('day'),
@@ -243,7 +241,6 @@ export default function App() {
         actual_minutes: next.actual_minutes ?? ''
       });
       setMediumPlan(null);
-      setHomeDay(null);
       setOrigin(page);
       setPage('session');
     });
@@ -283,7 +280,6 @@ export default function App() {
     });
   }
   function nav(p) {
-    setHomeDay(null);
     setPlanning(false);
     setPage(p);
     setError('');
@@ -409,20 +405,20 @@ export default function App() {
       await refresh();
     });
   }
-  function renderDay(date,focus=null) {
+  function renderDay(date) {
     const home=page==='overview';
     const dayCycles=!home&&cycle?[cycle]:cycles;
     const dayCycleId=home?'':cycleId;
     const daySessions=home?sessions:shown;
-    return <><div className="selected-blocks">{blocksOnDate(dayCycles, date).map(b => <div key={b.id}><span className="block-swatch" style={{
+    return <>{!home&&<div className="selected-blocks">{blocksOnDate(dayCycles, date).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
-                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
+                      }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>}{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
  <DayPlanner key={date+':'+dayCycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={daySessions} date={date} cycleId={dayCycleId} workouts={workouts}
  onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
- <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>{if(home)setHomeDay({date});setPlanning(true);}}>Add activity</AppButton>
- <AppButton onClick={()=>setGoalDraft({date})}>Add goal</AppButton></div>
+ {!home&&<div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Add activity</AppButton>
+ <AppButton onClick={()=>setGoalDraft({date})}>Add goal</AppButton></div>}
  <DayGoals goals={sortedGoals} date={date} onEdit={setGoalDraft}/>
- <DayActivities key={date+dayCycleId} initialFocus={focus} today={today} hasGoals={goalsOn(goals,date).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={date} cycleId={dayCycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
+ <DayActivities key={date+dayCycleId} today={today} hasGoals={goalsOn(goals,date).length>0} onEditSession={editSession} workouts={workouts} onWorkouts={editSessionWorkouts} sessions={sessions} assessments={assessments} date={date} cycleId={dayCycleId} busy={busy} onBegin={begin} onDelete={deleteSession} onAssessment={openAssessment} onDeleteAssessment={async a => {
                     if (await confirmAction('Delete this assessment and any recorded result?')) run(async () => {
                       await api(`assessments/${a.id}/`, 'DELETE');
                       await refresh();
@@ -496,18 +492,7 @@ export default function App() {
   {page==='profile'&&<Profile/>}
   {mediumPlan&&<ChooseMedium session={mediumPlan} error={error} onClose={()=>{setError('');setMediumPlan(null);}} onBegin={data=>begin(mediumPlan,false,data)}/>}
   {pendingCheckIn&&<HealthCheckPrompt session={pendingCheckIn.session} cycleName={pendingCheckIn.cycle_name} onClose={()=>setPendingCheckIn(null)} onContinue={async()=>{const session=pendingCheckIn.session;setPendingCheckIn(null);await begin(session,true);}}/>}
-  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||!!homeDay||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard onDayOrder={reorderDay} goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} onDay={(date,focus,add=false)=>{setHomeDay({date,focus});setPlanning(add);setError('');}} />
-    {homeDay&&<Dialog open onOpenChange={open=>{if(!open){setHomeDay(null);setPlanning(false);}}}>
-      <DialogContent className="grid-cols-1 sm:max-w-xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6" aria-describedby={undefined}
-       onOpenAutoFocus={event=>{
-        const row=event.currentTarget.querySelector('button[aria-current="true"]');
-        if(row){event.preventDefault();row.focus();row.scrollIntoView({block:'nearest'});}
-       }}>
-        <DialogHeader className="text-left pr-6"><DialogTitle>{longDate(homeDay.date)}</DialogTitle></DialogHeader>
-        {notice}
-        <div>{renderDay(homeDay.date,homeDay.focus)}</div>
-      </DialogContent>
-    </Dialog>}
+  {page === 'overview' && <><HomeCheckIn user={user} blocked={busy||unplanned||planning||!!pendingCheckIn}/>{unplanned&&<UnplannedSession date={today} workouts={workouts} onNewWorkout={()=>{setUnplanned(false);nav('planner');}} onSaved={openUnplanned} onClose={()=>setUnplanned(false)}/>}<HomeDashboard renderDay={renderDay} planning={planning} onPlan={setPlanning} goals={sortedGoals} onGoal={setGoalDraft} onUnplanned={()=>setUnplanned(true)} scope="All training" workouts={workouts} onWorkouts={editSessionWorkouts} onEditSession={editSession} onExerciseOrder={reorderExercises} onDeleteExercise={deleteExercise} sessions={sessions} assessments={assessments} today={today} busy={busy} onBegin={begin} onDelete={deleteSession} />
   </>}
   {goalDraft&&<GoalDialog goal={goalDraft} onClose={()=>setGoalDraft(null)} onSaved={saveGoal}/>}
   {assessmentDraft && <AssessmentDialog record={assessmentDraft} cycles={cycles} cycleId={cycleId} onClose={() => setAssessmentDraft(null)} onChanged={refresh} />}

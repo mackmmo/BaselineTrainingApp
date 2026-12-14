@@ -7,7 +7,7 @@ import { DragHandle } from '../../components/DragHandle.jsx';
 import { protocols, hands, measurements, assessmentResult } from '../assessments/Assessments.jsx';
 import { scheduleItems, reorderedKeys } from './dayOrder.js';
 export function DayActivities({
-  sessions,hasGoals,initialFocus,onInspect,
+  sessions,hasGoals,
   assessments,
   date,today,
   cycleId,
@@ -23,7 +23,6 @@ export function DayActivities({
   workouts,
   onWorkouts
 }) {
-  const [focus,setFocus]=useState(initialFocus?.key);
   const [expanded,setExpanded]=useState(null);
   const all=scheduleItems(sessions,assessments,date);
   const visible=all.filter(item=>!cycleId||item.record.cycle===Number(cycleId));
@@ -39,17 +38,14 @@ export function DayActivities({
     const open=expanded===key;
     const grouped=!test&&s.workouts?.filter(w=>!w.dropped).length>1;
     function select(){
-      if(onInspect) return onInspect(date,{key});
-      setFocus(key);
       setExpanded(open?null:key);
     }
     return <article className="py-1" key={key} data-sort-item>
      <div className="flex items-center gap-1">
       {visible.length>1&&<DragHandle name={title} index={index} count={visible.length} disabled={busy}
        onMove={to=>onReorder(date,reorderedKeys(all,visible,index,to))}/>}
-      <AppButton type="button" variant="ghost" aria-current={focus===key?'true':undefined}
-       aria-haspopup={onInspect?'dialog':undefined} aria-expanded={onInspect?undefined:open}
-       className="h-auto min-w-0 flex-1 justify-between gap-2 whitespace-normal py-2 text-left aria-[current=true]:bg-accent aria-[current=true]:ring-1 aria-[current=true]:ring-primary/30"
+      <AppButton type="button" variant="ghost" aria-expanded={open}
+       className="h-auto min-w-0 flex-1 justify-between gap-2 whitespace-normal py-2 text-left aria-expanded:bg-accent"
        onClick={select}>
        <span className="flex min-w-0 flex-col gap-1">
         <strong className="break-words">{title}</strong>
