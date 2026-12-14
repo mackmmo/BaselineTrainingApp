@@ -1,16 +1,11 @@
 import {daySessions,shiftWeek} from '../calendar/dayOrder.js';
-import React,{useState} from 'react';
-import {Plus,ChevronRight,ChevronLeft} from 'lucide-react';
+import React from 'react';
+import {ChevronRight,ChevronLeft} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
 import {formatDuration,sessionMinutes} from '../../lib/duration.js';
 import {weekDates} from './homeData.js';
 
-export function WeekSchedule({sessions,assessments=[],onGoal,today,busy,renderDay,planning,onPlan}) {
- const [selectedDate,selectDate]=useState(today);
- function setSelectedDate(date){
-  if(date!==selectedDate) onPlan(false);
-  selectDate(date);
- }
+export function WeekSchedule({selectedDate,selectDate,dayRef,sessions,assessments=[],today,busy,renderDay,onEditDay}) {
  const days=weekDates(selectedDate).map(date=>({date,sessions:daySessions(sessions,date)}));
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
@@ -22,11 +17,11 @@ export function WeekSchedule({sessions,assessments=[],onGoal,today,busy,renderDa
   <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
    <p className="eyebrow m-0">Week Schedule</p>
    <div className="flex items-center">
-    <Button variant="ghost" size="icon" aria-label="Previous week" onClick={()=>setSelectedDate(shiftWeek(selectedDate,-1))}><ChevronLeft/></Button>
-    <Button variant="ghost" size="sm" className="px-1 text-xs" aria-label="Go to today" title="Go to today" onClick={()=>setSelectedDate(today)}>
+    <Button variant="ghost" size="icon" aria-label="Previous week" onClick={()=>selectDate(shiftWeek(selectedDate,-1))}><ChevronLeft/></Button>
+    <Button variant="ghost" size="sm" className="px-1 text-xs" aria-label="Go to today" title="Go to today" onClick={()=>selectDate(today)}>
      {days.some(d=>d.date===today)?'This Week':dateLabel(days[0].date)+' – '+dateLabel(days[6].date)}
     </Button>
-    <Button variant="ghost" size="icon" aria-label="Next week" onClick={()=>setSelectedDate(shiftWeek(selectedDate,1))}><ChevronRight/></Button>
+    <Button variant="ghost" size="icon" aria-label="Next week" onClick={()=>selectDate(shiftWeek(selectedDate,1))}><ChevronRight/></Button>
    </div>
   </div>
   <div className="week-strip-tabs" role="group" aria-label="Days of the week">
@@ -34,7 +29,7 @@ export function WeekSchedule({sessions,assessments=[],onGoal,today,busy,renderDa
      const weekday=new Date(day.date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'});
      const tests=assessments.filter(a=>a.date===day.date).length;
      const missing=day.sessions.some(s=>sessionMinutes(s)===0);
-     return <Button key={day.date} onClick={()=>setSelectedDate(day.date)} type="button" variant="ghost" className="week-strip-day" aria-label={`${weekday} ${dateLabel(day.date)}, ${day.sessions.length?`${formatDuration(totals[index])}${missing?', some durations not set':''}`:tests?'':'no sessions'}${tests?(day.sessions.length?', ':'')+tests+(tests===1?' assessment':' assessments'):''}`} aria-pressed={day===selected} aria-current={day.date===today?'date':undefined}>
+     return <Button key={day.date} onClick={()=>selectDate(day.date)} type="button" variant="ghost" className="week-strip-day" aria-label={`${weekday} ${dateLabel(day.date)}, ${day.sessions.length?`${formatDuration(totals[index])}${missing?', some durations not set':''}`:tests?'':'no sessions'}${tests?(day.sessions.length?', ':'')+tests+(tests===1?' assessment':' assessments'):''}`} aria-pressed={day===selected} aria-current={day.date===today?'date':undefined}>
       <span className="week-strip-weekday">{weekday}</span>
       <span className="week-strip-ring">
        <svg viewBox="0 0 40 40" className="size-full" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".12"/>{totals[index]>0&&<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength="100" strokeDasharray={`${totals[index]/maximum*100} 100`} strokeLinecap="round" transform="rotate(-90 20 20)"/>}</svg>
@@ -44,13 +39,10 @@ export function WeekSchedule({sessions,assessments=[],onGoal,today,busy,renderDa
      </Button>;
     })}
   </div>
-  <div className="mt-3 border-t pt-2" aria-label="Selected day" role="region">
+  <div ref={dayRef} tabIndex={-1} className="mt-3 scroll-mt-20 border-t pt-2 focus:outline-none" aria-label={dayLabel(selected.date)} role="region">
    <div className="flex items-center justify-between gap-2">
     <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}{selectedTotal>0&&<span className="ml-2 text-xs text-muted-foreground">{formatDuration(selectedTotal)}</span>}</span>
-    {!planning&&<div className="flex items-center">
-     <Button variant="ghost" size="sm" disabled={busy} onClick={()=>onGoal({date:selected.date})}>Add goal</Button>
-     <Button variant="ghost" size="sm" disabled={busy} onClick={()=>onPlan(true)}><Plus/>Add</Button>
-    </div>}
+    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>onEditDay(selected.date)}>Edit</Button>
    </div>
    {renderDay(selected.date)}
   </div>

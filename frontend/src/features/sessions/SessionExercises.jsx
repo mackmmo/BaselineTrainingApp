@@ -37,7 +37,7 @@ export function SessionExercises({
       })).filter(({
         e
       }) => block.id == null || e.workout_id === block.id);
-      return <section className="session-workout" key={block.id || 'legacy'}>
+      return <section className={compact?"py-1":"session-workout"} key={block.id || 'legacy'}>
      <div className="home-card-line">{(!compact||!focusedId&&blocks.length>1)&&<strong>{focusedId?block.exercises.length+(block.exercises.length===1?' exercise':' exercises'):block.name}{block.dropped ? ' · Dropped' : ''}</strong>}{editable && !block.dropped && onWorkouts && <AppButton type="button" className="text-button danger" disabled={busy} onClick={() => onWorkouts(session, {
             operation: 'drop',
             id: block.id

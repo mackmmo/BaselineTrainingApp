@@ -68,3 +68,15 @@ export function reorderedKeys(all,visible,index,to) {
   let cursor=0;
   return all.map(item=>visible.includes(item)?reordered[cursor++].key:item.key);
 }
+
+export function plannedDay(items,date,cycleId) {
+  const planned=items.filter(item=>item.record.status==='planned');
+  if(!planned.length)return null;
+  const ids=values=>[...new Set(values)].sort((a,b)=>a-b);
+  return {
+    date,cycle:cycleId?Number(cycleId):null,
+    sessions:ids(planned.filter(item=>item.kind!=='assessment').map(item=>item.record.id)),
+    assessments:ids(planned.filter(item=>item.kind==='assessment').map(item=>item.record.id)),
+    workouts:ids(planned.map(item=>item.workout?.id).filter(id=>id!=null))
+  };
+}

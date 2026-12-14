@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scheduleItems, reorderedKeys, daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
+import {plannedDay, scheduleItems, reorderedKeys, daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
 
 test('mixed day ordering keeps session and assessment IDs distinct and respects saved positions', () => {
   const sessions = [{id:1,date:'2026-12-09',position:2}, {id:2,date:'2026-12-10',position:0}];
@@ -55,4 +55,13 @@ test('a climb and assessment can split workouts without moving hidden cycle item
  assert.deepEqual(reorderedKeys(items,items.filter(i=>i.record.cycle===1),2,0),
   ['workout-11','assessment-1','workout-10','session-2']);
  assert.deepEqual(reorderedKeys(items,items,1,3),['workout-10','session-2','workout-11','assessment-1']);
+});
+
+test('delete plan includes each planned parent once and keeps active and logged items',()=>{
+ const date='2026-12-13';
+ const sessions=[{date,id:1,status:'planned',workouts:[{id:12},{id:3},{id:6,dropped:true}]},
+   {date,id:2,status:'in_progress'},{date,id:3,status:'completed'},{date,id:4,status:'planned',kind:'climbing'}];
+ const items=scheduleItems(sessions,[{date,id:1,status:'completed'},{date,id:2,status:'planned'}],date);
+ assert.deepEqual(plannedDay(items,date,'7'),{date,cycle:7,sessions:[1,4],workouts:[3,12],assessments:[2]});
+ assert.equal(plannedDay(items.filter(i=>i.record.status!=='planned'),date),null);
 });

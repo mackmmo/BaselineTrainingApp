@@ -10,7 +10,7 @@ import {Separator} from '../../components/ui/separator.jsx';
 import {DashboardGrid} from './DashboardGrid.jsx';
 import {AppAlert} from '../../components/app-ui.jsx';
 import {AppCard,AppButton,AppLabel,AppSelect,Table,TableHeader,TableRow,TableHead,TableBody,TableCell} from '../../components/app-ui.jsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {History} from './History.jsx';
 import { SessionInspect } from '../sessions/SessionInspect.jsx';
 import { defaultDashboard, dashboardRange, periodSessions, normalizeDashboard } from './dashboardData.js';
@@ -24,7 +24,7 @@ export function HomeDashboard({
   onBegin,
   onUnplanned,
   onDelete,
-  renderDay,planning,onPlan,
+  renderDay,onEditDay,
   onExerciseOrder,
   onDeleteExercise,
   onEditSession,
@@ -47,6 +47,15 @@ export function HomeDashboard({
   }
   const inspected = sessions.find(s => s.id === inspection?.id);
   const next=nextSession(sessions);
+  const [selectedDate,selectDate]=useState(today);
+  const dayRef=useRef(null);
+  function viewNextSession(){
+    selectDate(next.date);
+    requestAnimationFrame(()=>{
+      dayRef.current?.focus({preventScroll:true});
+      dayRef.current?.scrollIntoView({block:'start'});
+    });
+  }
   const upcoming=futurePlan(next,today);
   const doneToday=(!next||next.date>today)&&sessions.some(s=>s.status==='completed'&&s.date===today);
   const [error,setError]=useState(''),[prId,setPrId]=useState('');
@@ -57,13 +66,13 @@ export function HomeDashboard({
   const history = [...periodSessions(sessions,historyRange)].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const cards = {
     next: <AppCard className="panel home-next" as="section">
- <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))setInspectId(next.id);}}>
+ <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))viewNextSession();}}>
  <div className="flex flex-wrap items-center justify-between gap-x-2">
   <p className="eyebrow">{doneToday?'Today complete':upcoming?'Upcoming':'Next Session'}</p>
   <Button size="sm" variant="link" className="px-0 text-xs" disabled={busy} onClick={onUnplanned}>Unplanned session <Plus aria-hidden="true"/></Button>
- </div>{next ? <><div className="home-card-line"><div><h2>{doneToday?'Next · ':''}{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={()=>setInspectId(next.id)}>View session</Button>{!upcoming&&<AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton>}</div></div></> : <h2>No upcoming sessions</h2>}</div>
+ </div>{next ? <><div className="home-card-line"><div><h2>{doneToday?'Next · ':''}{sessionActivityTitle(next)}</h2><p>{next.date}{next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}</p></div><div className="next-session-actions"><Button type="button" variant="link" size="sm" onClick={viewNextSession}>View session</Button>{!upcoming&&<AppButton className="primary" disabled={busy || next.kind!=='climbing'&&!next.exercises.length} onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}</AppButton>}</div></div></> : <h2>No upcoming sessions</h2>}</div>
  <Separator className="my-4" decorative={false}/>
- <WeekSchedule assessments={assessments} renderDay={renderDay} planning={planning} onPlan={onPlan} onGoal={onGoal} sessions={sessions} today={today} busy={busy}/></AppCard>,
+ <WeekSchedule selectedDate={selectedDate} selectDate={selectDate} dayRef={dayRef} assessments={assessments} renderDay={renderDay} onEditDay={onEditDay} sessions={sessions} today={today} busy={busy}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && <AppCard className="panel" as="section"><h2>In progress</h2><div className="compact-history">{sessions.filter(s => s.status === 'in_progress').map(s => <article key={s.id}><div><strong>{s.name}</strong><small>{s.date}</small></div><AppButton disabled={busy} onClick={() => onBegin(s)}>Resume</AppButton></article>)}</div></AppCard>,
     ...Object.fromEntries(['sessions','time','rpe'].map(key=>{
       const indicatorRange=dashboardRange(settings.widgetPeriods?.[key]||settings,today);

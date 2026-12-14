@@ -119,6 +119,38 @@ class SessionViewSet(OwnedViewSet):
             block = snapshot(session, workout)
             project(session, [block])
 
+    @action(detail=False, methods=['delete'], url_path='planned-day')
+    def delete_planned_day(self, request):
+        from datetime import date
+        from django.db import transaction
+        from .models import SessionWorkout
+        try:
+            day = date.fromisoformat(request.data.get('date', ''))
+        except (TypeError, ValueError):
+            raise ApiValidationError('Enter a valid date.')
+        cycle = request.data.get('cycle')
+        if cycle is not None and (type(cycle) is not int or cycle <= 0):
+            raise ApiValidationError('Invalid cycle.')
+        with transaction.atomic():
+            # Require the exact plan the user confirmed, including nested workouts.
+            def planned(model, key):
+                records = model.objects.select_for_update().filter(user=request.user, date=day, status='planned')
+                if cycle is not None:
+                    records = records.filter(cycle_id=cycle)
+                ids = sorted(records.values_list('id', flat=True))
+                if ids != request.data.get(key):
+                    raise ApiValidationError('The plan changed. Refresh and try again.')
+                return ids
+
+            sessions = planned(Session, 'sessions')
+            assessments = planned(Assessment, 'assessments')
+            blocks = SessionWorkout.objects.select_for_update().filter(session_id__in=sessions, dropped=False)
+            if not (sessions or assessments) or sorted(blocks.values_list('id', flat=True)) != request.data.get('workouts'):
+                raise ApiValidationError('The plan changed. Refresh and try again.')
+            Session.objects.filter(pk__in=sessions, user=request.user, status='planned').delete()
+            Assessment.objects.filter(pk__in=assessments, user=request.user, status='planned').delete()
+        return Response(status=204)
+
     @action(detail=True, methods=['get'], url_path='route-names')
     def route_names(self, request, pk=None):
         session = self.get_object()

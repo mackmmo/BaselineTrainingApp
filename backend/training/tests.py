@@ -301,6 +301,40 @@ class DayOrderingTests(TestCase):
         self.client.force_authenticate(self.user)
         self.session = Session.objects.create(user=self.user, date='2026-12-09', name='Strength', category='Strength', minutes=30, exercises=[{'name':'Same','target':'First','config':{'weight':10}}, {'name':'Same','target':'Second','config':{'weight':20}}], results=[{'done':True,'actual':'10kg'}, {'done':False,'actual':''}])
         self.assessment = Assessment.objects.create(user=self.user, date='2026-12-09', protocol='force_sensor', measurement='peak_force', hand='separate', grip='Half crimp', edge_mm=20, unit='kg', status='planned')
+    def test_delete_planned_day_only_removes_confirmed_items(self):
+        from .models import SessionWorkout, Assessment
+        day = self.session.date
+        block = SessionWorkout.objects.create(session=self.session, name='Warmup')
+        climb = Session.objects.create(user=self.user, date=day, kind='climbing', name='Wall Crawl', minutes=2)
+        for status in ['in_progress', 'completed']:
+            Session.objects.create(user=self.user, date=day, status=status, name=status, minutes=10)
+        other = Session.objects.create(user=self.other, date=day, name='Private', minutes=10)
+        payload = dict(date=day, sessions=[self.session.id,climb.id], assessments=[self.assessment.id], workouts=[block.id])
+        def remove(**changes):
+            return self.client.delete('/api/sessions/planned-day/',{**payload,**changes},format='json')
+        self.assertEqual(remove(workouts=[]).status_code,400)
+        self.assertEqual(remove(assessments=[]).status_code,400)
+        self.assertEqual(remove(sessions=[other.id]).status_code,400)
+        self.assertEqual(remove().status_code,204)
+        self.assertFalse(Assessment.objects.filter(pk=self.assessment.id).exists())
+        self.assertFalse(SessionWorkout.objects.filter(pk=block.id).exists())
+        self.assertTrue(Session.objects.filter(pk=other.id).exists())
+        self.assertCountEqual(Session.objects.filter(user=self.user).values_list('status',flat=True),['completed','in_progress'])
+
+    def test_delete_planned_day_rejects_started_session_and_respects_cycle(self):
+        from .models import Cycle, Assessment
+        cycle = Cycle.objects.create(user=self.user, name='Block', start=self.session.date, end=self.session.date)
+        self.session.cycle=cycle
+        self.session.status='in_progress'
+        self.session.save()
+        payload=dict(date=self.session.date, cycle=cycle.id, sessions=[self.session.id], workouts=[], assessments=[])
+        url='/api/sessions/planned-day/'
+        self.assertEqual(self.client.delete(url,payload,format='json').status_code,400)
+        self.session.status='planned'
+        self.session.save()
+        self.assertEqual(self.client.delete(url,payload,format='json').status_code,204)
+        self.assertTrue(Assessment.objects.filter(pk=self.assessment.id).exists())
+
     def test_mixed_day_order_is_saved_and_validated_atomically(self):
         payload = {'date':'2026-12-09','items':[f'assessment-{self.assessment.id}', f'session-{self.session.id}']}
         self.assertEqual(self.client.put('/api/day-order/',payload,format='json').status_code,200)

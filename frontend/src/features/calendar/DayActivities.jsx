@@ -1,13 +1,13 @@
-import {ChevronRight} from 'lucide-react';
+import {ChevronRight,Trash2} from 'lucide-react';
 import {futurePlan} from '../dashboard/homeData.js';
 import {AppButton} from '../../components/app-ui.jsx';
 import React,{useState} from 'react';
 import {SessionDetails} from '../sessions/SessionInspect.jsx';
 import { DragHandle } from '../../components/DragHandle.jsx';
 import { protocols, hands, measurements, assessmentResult } from '../assessments/Assessments.jsx';
-import { scheduleItems, reorderedKeys } from './dayOrder.js';
+import { scheduleItems, reorderedKeys, plannedDay } from './dayOrder.js';
 export function DayActivities({
-  sessions,hasGoals,
+  sessions,hasGoals,summary=false,
   assessments,
   date,today,
   cycleId,
@@ -16,7 +16,7 @@ export function DayActivities({
   onEditSession,
   onDelete,
   onAssessment,
-  onDeleteAssessment,
+  onDeleteAssessment,onDeletePlan,
   onReorder,
   onExerciseOrder,
   onDeleteExercise,
@@ -28,7 +28,8 @@ export function DayActivities({
   const visible=all.filter(item=>!cycleId||item.record.cycle===Number(cycleId));
   if(!visible.length)return hasGoals?null:<p className="py-3 text-sm text-muted-foreground">Nothing scheduled.</p>;
 
-  return <div className="divide-y" data-sort-list>{visible.map((item,index)=>{
+  const plan=!summary&&plannedDay(visible,date,cycleId);
+  return <><div className="divide-y" data-sort-list>{visible.map((item,index)=>{
     const {record:s,kind,key,workout,duration,exerciseCount}=item;
     const test=kind==='assessment';
     const title=test?[protocols[s.protocol]||'Assessment',measurements[s.measurement]||'Custom'].join(' · '):workout?.name||'No workouts';
@@ -44,7 +45,12 @@ export function DayActivities({
      <div className="flex items-center gap-1">
       {visible.length>1&&<DragHandle name={title} index={index} count={visible.length} disabled={busy}
        onMove={to=>onReorder(date,reorderedKeys(all,visible,index,to))}/>}
-      <AppButton type="button" variant="ghost" aria-expanded={open}
+      {summary?<div className="flex min-w-0 flex-1 items-center justify-between gap-2 py-1.5 text-sm">
+       <span className="min-w-0 break-words font-medium">{title}</span>
+       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+        {[duration,s.status!=='planned'&&status].filter(Boolean).join(' · ')}
+       </span>
+      </div>:<AppButton type="button" variant="ghost" aria-expanded={open}
        className="h-auto min-w-0 flex-1 justify-between gap-2 whitespace-normal py-2 text-left aria-expanded:bg-accent"
        onClick={select}>
        <span className="flex min-w-0 flex-col gap-1">
@@ -52,9 +58,9 @@ export function DayActivities({
         <small className="font-normal text-muted-foreground">{meta}</small>
        </span>
        <ChevronRight aria-hidden="true" className={open?'rotate-90':''}/>
-      </AppButton>
+      </AppButton>}
      </div>
-     {open&&<div className="my-1 rounded-md border p-2">
+     {open&&<div className="my-1 px-2 py-1">
       {test?<div className="space-y-2 text-sm">
        <p>{hands[s.hand]}{s.duration_seconds ? ' · '+s.duration_seconds+'s' : ''}</p>
        {s.status==='completed'&&<p>{assessmentResult(s)}</p>}
@@ -72,5 +78,11 @@ export function DayActivities({
       </>}
      </div>}
     </article>;
-  })}</div>;
+  })}</div>
+  {plan&&<div className="mt-1 flex justify-end border-t pt-2">
+    <AppButton type="button" variant="ghost" size="sm" className="danger text-xs" disabled={busy} onClick={()=>onDeletePlan(plan)}>
+      <Trash2 aria-hidden="true"/>Delete planned session
+    </AppButton>
+  </div>}
+  </>;
 }
