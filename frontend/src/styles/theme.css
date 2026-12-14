@@ -13,21 +13,33 @@
  --color-accent: #e9ede3; --color-accent-foreground: #293322;
  --color-destructive: #a43229; --color-border: #dce0d6; --color-input: #cdd3c7; --color-ring: #6a7c57;
  --radius-sm: .25rem; --radius-md: .375rem; --radius-lg: .5rem; --radius-xl: .625rem;
- --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+ --font-mono: var(--font-sans);
+ --font-sans: Calibri, Carlito, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-:root{--background:#f8f9f6;--foreground:#252a22;--card:#fff;--primary:#364b2c;--radius:.5rem}
+:root{--font-interface:"sets-grotesk-s",var(--font-sans);--background:#f8f9f6;--foreground:#252a22;--card:#fff;--primary:#364b2c;--radius:.5rem}
 @layer base {
  *{border-color:var(--color-border)}
  body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:14px}
- h1,h2,h3{font-family:var(--font-sans);font-weight:600;letter-spacing:-.025em}
+ h1,h2,h3,h4,h5,h6{font-family:"sets-grotesk-m",var(--font-interface);font-weight:700;letter-spacing:-.025em}
 }
 @layer components {
  :root{font-family:var(--font-sans);font-size:14px}
- .app h1{font-size:1.6rem}.app h2{font-size:1.1rem}.app h3{font-size:1rem}
+ .app h1{font-family:"sets-grotesk-l",var(--font-interface);font-size:1.6rem}.app h2{font-size:1.1rem}.app h3{font-size:1rem}
  .app main{max-width:1440px;padding:1.25rem 2.5%}.page-heading{margin-bottom:1rem;gap:.75rem}
  .app>header{height:64px;padding:0 2.5%;gap:1.5rem;background:var(--card)}
- .brand{font-family:var(--font-sans)}.brand img{max-height:32px}.brand span{font-family:var(--font-sans);font-size:.6rem}
- .eyebrow,.mono,.badge{font-family:var(--font-sans);letter-spacing:.025em}.mono{font-variant-numeric:tabular-nums}
+ .brand,.brand span,.eyebrow,.badge,.week-strip-weekday,
+ button,label,legend,summary,dt,th,[role="tab"],[role="menuitem"],
+ [data-slot="badge"],
+ .calendar-app .day-activities .day-workout{font-family:var(--font-interface)}
+ .brand img{max-height:32px}.brand span{font-size:.6rem}
+ .eyebrow,.badge,[data-slot="badge"],.week-strip-weekday{font-family:"sets-grotesk-xs",var(--font-interface)}
+ [data-slot="card-title"],[data-slot="dialog-title"]{font-family:"sets-grotesk-m",var(--font-interface)}
+ .eyebrow,.mono,.badge{letter-spacing:.025em}
+ .mono,.week-strip-ring>span,.training-day-number,.indicator-value,.home-week dd,
+ time,[role="timer"],.tabular-nums,input,textarea,select,td,.recharts-wrapper{
+  font-family:var(--font-sans)
+ }
+ .mono{font-variant-numeric:tabular-nums}
  .home-dashboard{gap:.75rem;max-width:1050px;margin:0 auto}.home-next h2{font-size:1.25rem}.home-card-line p{font-size:.85rem;margin:.35rem 0}
  .panel h2{margin-bottom:.75rem}.home-week dd{font-size:1.65rem}.home-week dt{font-size:.75rem}.home-week{margin:.75rem 0 0}
  .home-dashboard .panel{padding:1rem}.workout-card,.exercise{margin:.75rem 0;padding:1rem}
@@ -234,7 +246,7 @@
  .week-strip-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(2px,1vw,10px)}
  .week-strip-day[data-slot=button]{
   display:flex;flex-direction:column;gap:5px;width:100%;height:auto;min-width:0;max-width:68px;
-  justify-self:center;padding:10px 1px 7px;border-radius:999px;background:var(--color-muted);
+  justify-self:center;padding:10px 1px 7px;border-radius:12px;background:var(--color-muted);
   color:var(--foreground);--arc:#4a6839;
   box-shadow:inset 0 0 0 1px rgb(54 75 44 / 19%);
  }
