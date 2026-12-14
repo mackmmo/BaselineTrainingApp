@@ -21,3 +21,10 @@ export function plannedMinutes(session) {
  if(session.kind==='climbing'||!Array.isArray(session.workouts))return Math.max(0,Number(session.minutes)||0);
  return session.workouts.filter(w=>!w.dropped).reduce((sum,w)=>sum+Math.max(0,Number(w.minutes)||0),0);
 }
+
+export function dayDuration(sessions) {
+ const minutes=sessions.reduce((total,s)=>total+sessionMinutes(s),0);
+ if(!minutes)return null;
+ const logged=sessions.every(s=>s.status==='completed'&&(s.actual_minutes>0||s.timer?.elapsed_ms>0));
+ return {label:logged?'Logged total':'Est. total',value:formatDuration(minutes)};
+}

@@ -2,7 +2,7 @@ import {daySessions,shiftWeek} from '../calendar/dayOrder.js';
 import React from 'react';
 import {ChevronRight,ChevronLeft} from 'lucide-react';
 import {Button} from '../../components/ui/button.jsx';
-import {formatDuration,sessionMinutes} from '../../lib/duration.js';
+import {formatDuration,sessionMinutes,dayDuration} from '../../lib/duration.js';
 import {weekDates} from './homeData.js';
 
 export function WeekSchedule({selectedDate,selectDate,dayRef,sessions,assessments=[],today,busy,renderDay,onEditDay}) {
@@ -10,7 +10,7 @@ export function WeekSchedule({selectedDate,selectDate,dayRef,sessions,assessment
  const totals=days.map(day=>day.sessions.reduce((sum,s)=>sum+sessionMinutes(s),0));
  const maximum=Math.max(1,...totals);
  const selected=days.find(day=>day.date===selectedDate);
- const selectedTotal=totals[days.indexOf(selected)];
+ const total=dayDuration(selected.sessions);
  const dayLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
  const dateLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
  return <section aria-label="Week schedule" className="week-strip">
@@ -41,10 +41,14 @@ export function WeekSchedule({selectedDate,selectDate,dayRef,sessions,assessment
   </div>
   <div ref={dayRef} tabIndex={-1} className="mt-3 scroll-mt-20 border-t pt-2 focus:outline-none" aria-label={dayLabel(selected.date)} role="region">
    <div className="flex items-center justify-between gap-2">
-    <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}{selectedTotal>0&&<span className="ml-2 text-xs text-muted-foreground">{formatDuration(selectedTotal)}</span>}</span>
+    <span aria-live="polite" className="text-sm font-medium">{dayLabel(selected.date)}</span>
     <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>onEditDay(selected.date)}>Edit</Button>
    </div>
    {renderDay(selected.date)}
+   {total&&<div className="flex items-center justify-between gap-2 border-t py-2 text-sm font-semibold" aria-live="polite">
+    <span>{total.label}</span>
+    <span className="tabular-nums">{total.value}</span>
+   </div>}
   </div>
  </section>;
 }
