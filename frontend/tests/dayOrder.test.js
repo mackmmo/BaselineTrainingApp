@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {plannedDay, scheduleItems, reorderedKeys, daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
+import {dayCompleted, plannedDay, scheduleItems, reorderedKeys, daySessions, dayActivities, moveItem, dayWorkouts, plannedTraining, shiftWeek, workoutRows} from '../src/features/calendar/dayOrder.js';
 
 test('mixed day ordering keeps session and assessment IDs distinct and respects saved positions', () => {
   const sessions = [{id:1,date:'2026-12-09',position:2}, {id:2,date:'2026-12-10',position:0}];
@@ -64,4 +64,15 @@ test('delete plan includes each planned parent once and keeps active and logged 
  const items=scheduleItems(sessions,[{date,id:1,status:'completed'},{date,id:2,status:'planned'}],date);
  assert.deepEqual(plannedDay(items,date,'7'),{date,cycle:7,sessions:[1,4],workouts:[3,12],assessments:[2]});
  assert.equal(plannedDay(items.filter(i=>i.record.status!=='planned'),date),null);
+});
+
+test('only a fully completed day locks scheduled workouts',()=>{
+ const date='2026-12-13';
+ const done={date,status:'completed'};
+ assert.equal(dayCompleted([],date),false);
+ assert.equal(dayCompleted([done,{...done,kind:'climbing'}],date),true);
+ assert.equal(dayCompleted([done,{date:'2026-12-14',status:'planned'}],date),true);
+ for(const status of ['planned','in_progress']){
+  assert.equal(dayCompleted([done,{date,status}],date),false);
+ }
 });

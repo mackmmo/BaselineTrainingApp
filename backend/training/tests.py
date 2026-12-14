@@ -392,6 +392,20 @@ class SessionStructureTests(TestCase):
         self.session = created.data
         self.url = f"/api/sessions/{self.session['id']}/"
 
+    def test_completed_day_rejects_planned_workouts_but_allows_separate_unplanned_session(self):
+        Session.objects.filter(pk=self.session['id']).update(status='completed')
+        payload = {'date':self.session['date'],'workout_id':self.template.id}
+        self.assertEqual(self.client.post('/api/sessions/',payload,format='json').status_code,400)
+        other = self.client.post('/api/sessions/',{**payload,'date':'2026-12-11'},format='json')
+        self.assertEqual(other.status_code,201)
+        moved = self.client.patch(f"/api/sessions/{other.data['id']}/",{'date':payload['date']},format='json')
+        self.assertEqual(moved.status_code,400)
+        self.assertEqual(Session.objects.filter(user=self.user,date=payload['date']).count(),1)
+        extra = self.client.post('/api/sessions/',{**payload,'start_now':True},format='json')
+        self.assertEqual(extra.status_code,201)
+        self.assertTrue(extra.data['unplanned'])
+        self.assertEqual(self.client.get(self.url).data['status'],'completed')
+
     def test_edit_only_selected_snapshot_and_preserve_identity(self):
         added = self.client.post(self.url+'workouts/',{'operation':'add','workout_id':self.template.id},format='json')
         first, second = added.data['workouts']

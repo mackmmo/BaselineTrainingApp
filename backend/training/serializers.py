@@ -246,6 +246,14 @@ class SessionSerializer(serializers.ModelSerializer):
         if 'start_now' in attrs and self.instance:
             raise serializers.ValidationError('Start now is only available for new sessions.')
         if kind != 'climbing':
+            date = attrs.get('date')
+            adding = not self.instance and not attrs.get('start_now')
+            moving = self.instance and self.instance.status == 'planned' and date != self.instance.date
+            if date and (adding or moving):
+                states = set(Session.objects.filter(user=self.context['request'].user, date=date)
+                             .values_list('status', flat=True))
+                if states == {'completed'}:
+                    raise serializers.ValidationError('This day is complete. Choose another date for the workout.')
             attrs.pop('minutes', None)  # Training duration is derived from workout snapshots.
         if self.instance and kind != self.instance.kind:
             raise serializers.ValidationError('Session type cannot be changed.')

@@ -22,6 +22,7 @@ import { api } from '../lib/api.js';
 import { HomeDashboard } from '../features/dashboard/HomeDashboard.jsx';
 import { AssessmentDialog } from '../features/assessments/AssessmentDialog.jsx';
 import { WorkoutTimer } from '../features/sessions/WorkoutTimer.jsx';
+import {dayCompleted} from '../features/calendar/dayOrder.js';
 import { DayActivities } from '../features/calendar/DayActivities.jsx';
 import { ExerciseFlow } from '../features/sessions/ExerciseFlow.jsx';
 import { emptyTimer, readTimer, cacheTimer, startTimer, stopTimer, timerMinutes, timerKey } from '../features/sessions/workoutTimer.js';
@@ -444,7 +445,7 @@ export default function App() {
     return <><div className="selected-blocks">{blocksOnDate(dayCycles, date).map(b => <div key={b.id}><span className="block-swatch" style={{
                         background: blockColor(b)
                       }} /><span><strong>{b.name}</strong><small>{b.start} – {b.end}</small></span></div>)}</div>{planning?<><AppButton variant="link" className="px-0" onClick={()=>setPlanning(false)}>← Day schedule</AppButton>
- <DayPlanner key={date+':'+dayCycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={shown} date={date} cycleId={dayCycleId} workouts={workouts}
+ <DayPlanner completed={dayCompleted(sessions,date)} key={date+':'+dayCycleId+':'+planning} initialScope={planning==='limit'?'limit':''} sessions={shown} date={date} cycleId={dayCycleId} workouts={workouts}
  onSaved={async()=>{await refresh();setPlanning(false);}} onAssessment={record=>{setPlanning(false);openAssessment(record);}} onNewWorkout={()=>nav('planner')} /></>:<>
  <div className="my-3 flex gap-2"><AppButton className="primary" onClick={()=>setPlanning(true)}>Add activity</AppButton>
  <AppButton onClick={()=>setGoalDraft({date})}>Add goal</AppButton></div>

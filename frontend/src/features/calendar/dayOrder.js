@@ -18,6 +18,11 @@ export function daySessions(sessions,date) {
   return dayActivities(sessions,[],date).map(item=>item.record);
 }
 
+export function dayCompleted(sessions,date) {
+  const items=sessions.filter(s=>s.date===date);
+  return items.length>0 && items.every(s=>s.status==='completed');
+}
+
 export function plannedTraining(sessions,date) {
   return daySessions(sessions,date).find(s=>s.kind!=='climbing' && s.status==='planned');
 }
