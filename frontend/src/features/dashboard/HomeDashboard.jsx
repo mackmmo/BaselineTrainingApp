@@ -68,21 +68,28 @@ export function HomeDashboard({
   const week = periodSessions(sessions, range),
     rpes = week.filter(s => s.effort != null);
   const history = [...periodSessions(sessions,historyRange)].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  const cards = {next: 
-<AppCard className="panel home-next" as="section">
+  const cards = {
+    next: <AppCard className="panel home-next" as="section">
  <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))viewNextSession();}}>
  <div className="flex flex-wrap items-center justify-between gap-x-2">
   <p className="eyebrow">{doneToday?'Today complete':upcoming?'Upcoming':'Next Session'}</p>
   <Button size="sm" variant="link" className="px-0 text-xs" disabled={busy} onClick={onUnplanned}>Unplanned session <Plus aria-hidden="true"/></Button>
  </div>{next ? <>
   <div className="home-card-line"><div>
-   <h2>{doneToday?'Next · ':''}{sessionActivityTitle(next)}</h2>
-    <p>
-     {next.date}
-     {next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · 
-     ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · 
-     ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}
+    <h2>{doneToday?'Next · ':''}{sessionActivityTitle(next)}</h2>
+      <p>
+        {next.date}
+        {next.date < today ? ' · Overdue' : next.date === today ? ' · Today' : ''} · {next.kind==='climbing'?`${climbingLabel(next)}${next.minutes?` · 
+        ${formatDuration(next.minutes)}`:''}`:`${formatDuration(next.minutes)} · 
+        ${next.exercises.length} ${next.exercises.length===1?'exercise':'exercises'}`}
       </p>
+    </div>
+  <div className="next-session-actions">
+      {!upcoming&&<AppButton 
+       className="primary" 
+       disabled={busy || next.kind!=='climbing'&&!next.exercises.length} 
+       onClick={() => onBegin(next)}>{next.status==='in_progress'?'Resume':'Begin'}
+      </AppButton>}
   </div>
   
   </div>
@@ -96,14 +103,7 @@ export function HomeDashboard({
   selectedDate={selectedDate} 
   selectDate={selectDate} 
   dayRef={dayRef} 
-  assessments={assessments} 
-  renderDay={renderDay} 
-  onEditDay={onEditDay} 
-  sessions={sessions} 
-  today={today} 
-  busy={busy}/>
-
-  </AppCard>,
+  assessments={assessments} renderDay={renderDay} onEditDay={onEditDay} sessions={sessions} today={today} busy={busy}/></AppCard>,
     progress: sessions.some(s => s.status === 'in_progress') && 
     <AppCard className="panel" as="section">
       <h2>In progress</h2>
