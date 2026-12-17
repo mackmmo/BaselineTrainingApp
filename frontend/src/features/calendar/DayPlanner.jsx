@@ -48,13 +48,13 @@ export function DayPlanner({
   onAssessment,
   onNewWorkout,
   sessions = [],
-  completed = false,
+  allowAssessment = true,
   immediate = false,
   onBusy,
   initialScope = '',
 }) {
-  const locked = completed && !immediate;
-  const target = immediate || locked ? null : plannedTraining(sessions, date);
+  // A date can contain several sessions. Only a planned training record accepts more workouts.
+  const target = immediate ? null : plannedTraining(sessions, date);
   const [type, setType] = useState(initialScope ? 'climbing' : 'workout'),
     [workout, setWorkout] = useState('');
   const [busy, setBusy] = useState(false),
@@ -65,12 +65,6 @@ export function DayPlanner({
     setBusy(value);
     onBusy?.(value);
   }
-  if (locked)
-    return (
-      <p className="my-3 text-sm text-muted-foreground">
-        Session completed. Choose another day to schedule an activity.
-      </p>
-    );
   return (
     <section className="my-3" aria-label={immediate ? 'Start a session' : 'Plan a session'}>
       <Tabs
@@ -84,7 +78,9 @@ export function DayPlanner({
         <TabsList className="w-full">
           <TabsTrigger value="workout">Workout</TabsTrigger>
           <TabsTrigger value="climbing">Climbing</TabsTrigger>
-          {!immediate && <TabsTrigger value="assessment">Assessment</TabsTrigger>}
+          {!immediate && allowAssessment && (
+            <TabsTrigger value="assessment">Assessment</TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="workout">
           <form
@@ -163,7 +159,7 @@ export function DayPlanner({
             onSaved={onSaved}
           />
         </TabsContent>
-        {!immediate && (
+        {!immediate && allowAssessment && (
           <TabsContent value="assessment">
             <AppButton
               onClick={() =>

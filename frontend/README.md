@@ -8,7 +8,10 @@ src/
   app/                    App orchestration and navigation
   components/             Shared components
     ui/                   shadcn UI primitives
+  hooks/                  Shared hooks, including local date changes
+  providers/              Account-scoped training records and actions
   features/
+    auth/                 Django login, registration and sign-out
     assessments/          Assessment forms and results
     calendar/             Calendar, cycles, and day ordering
     dashboard/            Home, widgets, and analytics

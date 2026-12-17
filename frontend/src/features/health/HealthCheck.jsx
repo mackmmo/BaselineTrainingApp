@@ -35,14 +35,14 @@ export function HealthCheckPrompt({ session, cycleName, onClose, onContinue, man
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const [weight, setWeight] = useState(''),
-    [dose, setDose] = useState('');
+    [creatineGrams, setCreatineGrams] = useState('');
   const [settings, setSettings] = useState(null),
     [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
     Promise.all([api('health-preferences/'), api('profile/')])
       .then(([prefs, profile]) => {
-        if (active) setSettings({ track: prefs.track_creatine, unit: profile.weight_unit });
+        if (active) setSettings({ trackCreatine: prefs.track_creatine, unit: profile.weight_unit });
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -57,7 +57,7 @@ export function HealthCheckPrompt({ session, cycleName, onClose, onContinue, man
     try {
       const answers = { recovery, new_injury: injury, injury_notes: notes, sore_areas: sore };
       if (weight !== '') Object.assign(answers, { weight, weight_unit: settings.unit });
-      if (settings?.track && dose !== '') answers.creatine_grams = dose;
+      if (settings?.trackCreatine && creatineGrams !== '') answers.creatine_grams = creatineGrams;
       const saved = await api(manual ? 'check-ins/' : `sessions/${session.id}/check-in/`, 'POST', {
         date: localDate(),
         skipped,
@@ -190,7 +190,7 @@ export function HealthCheckPrompt({ session, cycleName, onClose, onContinue, man
                     <option value="kg">kg</option>
                   </AppSelect>
                 </AppLabel>
-                {settings.track && (
+                {settings.trackCreatine && (
                   <AppLabel className="min-w-28 flex-1">
                     Creatine taken (g)
                     <AppInput
@@ -200,8 +200,8 @@ export function HealthCheckPrompt({ session, cycleName, onClose, onContinue, man
                       max="9999.99"
                       step="0.01"
                       placeholder="Optional"
-                      value={dose}
-                      onChange={(e) => setDose(e.target.value)}
+                      value={creatineGrams}
+                      onChange={(e) => setCreatineGrams(e.target.value)}
                     />
                   </AppLabel>
                 )}
@@ -241,11 +241,11 @@ export function HealthCheckPrompt({ session, cycleName, onClose, onContinue, man
   );
 }
 export function HealthCheck() {
-  const [track, setTrack] = useState(false);
+  const [trackCreatine, setTrackCreatine] = useState(false);
   const [manualOpen, setManualOpen] = useState(false),
     [frequency, setFrequency] = useState('weekly'),
     [savingFrequency, setSavingFrequency] = useState(false);
-  const [rows, setRows] = useState([]),
+  const [checkIns, setCheckIns] = useState([]),
     [period, setPeriod] = useState('28'),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
@@ -255,11 +255,11 @@ export function HealthCheck() {
     setLoading(true);
     setError('');
     Promise.all([api('check-ins/'), api('health-preferences/')])
-      .then(([r, p]) => {
+      .then(([loadedCheckIns, preferences]) => {
         if (active) {
-          setRows(r);
-          setFrequency(p.frequency);
-          setTrack(!!p.track_creatine);
+          setCheckIns(loadedCheckIns);
+          setFrequency(preferences.frequency);
+          setTrackCreatine(!!preferences.track_creatine);
         }
       })
       .catch((e) => {
@@ -274,19 +274,23 @@ export function HealthCheck() {
   }, [retry]);
   const cutoff = new Date(localDate() + 'T12:00:00Z');
   cutoff.setUTCDate(cutoff.getUTCDate() - 27);
-  const completed = rows.filter(
-      (r) =>
-        !r.skipped && (period === 'all' || r.recorded_date >= cutoff.toISOString().slice(0, 10)),
+  const completedCheckIns = checkIns.filter(
+      (checkIn) =>
+        !checkIn.skipped &&
+        (period === 'all' || checkIn.recorded_date >= cutoff.toISOString().slice(0, 10)),
     ),
-    latest = completed[0];
-  const trend = [...completed].reverse(),
-    average = completed.length
-      ? (completed.reduce((n, r) => n + r.recovery, 0) / completed.length).toFixed(1)
+    latest = completedCheckIns[0];
+  const chronologicalCheckIns = [...completedCheckIns].reverse(),
+    averageRecovery = completedCheckIns.length
+      ? (
+          completedCheckIns.reduce((n, checkIn) => n + checkIn.recovery, 0) /
+          completedCheckIns.length
+        ).toFixed(1)
       : '—';
-  const counts = Object.entries(areas)
+  const soreAreaCounts = Object.entries(areas)
     .map(([key, label]) => ({
       label,
-      count: completed.filter((r) => r.sore_areas.includes(key)).length,
+      count: completedCheckIns.filter((checkIn) => checkIn.sore_areas.includes(key)).length,
     }))
     .filter((x) => x.count)
     .sort((a, b) => b.count - a.count);
@@ -297,26 +301,26 @@ export function HealthCheck() {
     try {
       const saved = await api('health-preferences/', 'PUT', {
         frequency,
-        track_creatine: track,
+        track_creatine: trackCreatine,
         ...patch,
       });
       setFrequency(saved.frequency);
-      setTrack(saved.track_creatine);
+      setTrackCreatine(saved.track_creatine);
     } catch (e) {
       setError(e.message);
     } finally {
       setSavingFrequency(false);
     }
   }
-  const weights = trend.filter((r) => r.weight != null);
-  const doses = trend.filter((r) => r.creatine_grams != null);
+  const weights = chronologicalCheckIns.filter((checkIn) => checkIn.weight != null);
+  const doses = chronologicalCheckIns.filter((checkIn) => checkIn.creatine_grams != null);
   const unit = weights.at(-1)?.weight_unit;
-  const weightSeries = weights.map((r) => ({
-    label: r.recorded_date,
+  const weightSeries = weights.map((checkIn) => ({
+    label: checkIn.recorded_date,
     value: Number(
       (
-        Number(r.weight) *
-        (r.weight_unit === unit ? 1 : unit === 'kg' ? 1 / 2.2046226218 : 2.2046226218)
+        Number(checkIn.weight) *
+        (checkIn.weight_unit === unit ? 1 : unit === 'kg' ? 1 / 2.2046226218 : 2.2046226218)
       ).toFixed(2),
     ),
   }));
@@ -351,7 +355,7 @@ export function HealthCheck() {
           <AppLabel className="check min-h-8 mr-auto">
             <AppInput
               type="checkbox"
-              checked={track}
+              checked={trackCreatine}
               disabled={loading || savingFrequency}
               onChange={(e) => savePreferences({ track_creatine: e.target.checked })}
             />
@@ -407,13 +411,15 @@ export function HealthCheck() {
             </AppCard>
             <AppCard className="panel">
               <h2>Average recovery</h2>
-              <p className="text-2xl font-semibold">{average}/5</p>
-              <p className="text-sm">{completed.length} check-ins</p>
+              <p className="text-2xl font-semibold">{averageRecovery}/5</p>
+              <p className="text-sm">{completedCheckIns.length} check-ins</p>
             </AppCard>
             <AppCard className="panel">
               <h2>New injury reports</h2>
               <p className="text-2xl font-semibold">
-                {completed.length ? completed.filter((r) => r.new_injury).length : '—'}
+                {completedCheckIns.length
+                  ? completedCheckIns.filter((checkIn) => checkIn.new_injury).length
+                  : '—'}
               </p>
               <p className="text-sm text-muted-foreground">Check-ins reporting a new injury</p>
             </AppCard>
@@ -421,14 +427,17 @@ export function HealthCheck() {
           <div className="grid gap-3 md:grid-cols-2">
             <AppCard className="panel">
               <h2>Recovery over time</h2>
-              {!trend.length && (
+              {!chronologicalCheckIns.length && (
                 <p className="text-sm text-muted-foreground">
                   Your recovery ratings will appear here.
                 </p>
               )}
-              {trend.length > 0 && (
+              {chronologicalCheckIns.length > 0 && (
                 <DataChart
-                  data={trend.map((r) => ({ label: r.recorded_date, value: r.recovery }))}
+                  data={chronologicalCheckIns.map((checkIn) => ({
+                    label: checkIn.recorded_date,
+                    value: checkIn.recovery,
+                  }))}
                   type="line"
                   title="Recovery over time"
                   unit="/5"
@@ -440,18 +449,18 @@ export function HealthCheck() {
             </AppCard>
             <AppCard className="panel">
               <h2>Sore areas</h2>
-              {counts.length ? (
+              {soreAreaCounts.length ? (
                 <ul className="space-y-2">
-                  {counts.map((r) => (
-                    <li key={r.label} className="flex justify-between text-sm">
-                      <span>{r.label}</span>
-                      <span>{r.count} check-ins</span>
+                  {soreAreaCounts.map((area) => (
+                    <li key={area.label} className="flex justify-between text-sm">
+                      <span>{area.label}</span>
+                      <span>{area.count} check-ins</span>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {completed.length
+                  {completedCheckIns.length
                     ? 'No soreness reported.'
                     : 'Sore areas will appear after your first check-in.'}
                 </p>
@@ -479,16 +488,16 @@ export function HealthCheck() {
                 <p>No weigh-ins in this period.</p>
               )}
             </AppCard>
-            {(track || doses.length > 0) && (
+            {(trackCreatine || doses.length > 0) && (
               <AppCard className="panel">
                 <h2>Creatine</h2>
                 {doses.length ? (
                   <>
                     <p className="text-xl font-semibold">{Number(doses.at(-1).creatine_grams)} g</p>
                     <DataChart
-                      data={doses.map((r) => ({
-                        label: r.recorded_date,
-                        value: Number(r.creatine_grams),
+                      data={doses.map((checkIn) => ({
+                        label: checkIn.recorded_date,
+                        value: Number(checkIn.creatine_grams),
                       }))}
                       type="bar"
                       title="Creatine per check-in"
@@ -504,34 +513,36 @@ export function HealthCheck() {
           </div>
           <AppCard className="panel">
             <h2>Check-in history</h2>
-            {!completed.length && (
+            {!completedCheckIns.length && (
               <p className="text-sm text-muted-foreground">No check-ins in this period.</p>
             )}
             <div className="max-h-96 overflow-y-auto">
-              {completed.map((r) => (
-                <article key={r.id} className="border-b py-3 text-sm">
+              {completedCheckIns.map((checkIn) => (
+                <article key={checkIn.id} className="border-b py-3 text-sm">
                   <div className="flex flex-wrap justify-between gap-2">
                     <strong>
-                      {r.recorded_date} · {r.cycle_name}
+                      {checkIn.recorded_date} · {checkIn.cycle_name}
                     </strong>
-                    <span>Recovery {r.recovery}/5</span>
+                    <span>Recovery {checkIn.recovery}/5</span>
                   </div>
-                  <p>{r.source === 'manual' ? 'Manual check-in' : r.session_name}</p>
+                  <p>{checkIn.source === 'manual' ? 'Manual check-in' : checkIn.session_name}</p>
                   <div className="flex flex-wrap gap-3 font-medium">
-                    {r.weight != null && (
+                    {checkIn.weight != null && (
                       <span>
-                        Bodyweight {Number(r.weight)} {r.weight_unit}
+                        Bodyweight {Number(checkIn.weight)} {checkIn.weight_unit}
                       </span>
                     )}
-                    {r.creatine_grams != null && <span>Creatine {Number(r.creatine_grams)} g</span>}
+                    {checkIn.creatine_grams != null && (
+                      <span>Creatine {Number(checkIn.creatine_grams)} g</span>
+                    )}
                   </div>
                   <p>
-                    {r.new_injury
-                      ? `New injury${r.injury_notes ? ': ' + r.injury_notes : ''}`
+                    {checkIn.new_injury
+                      ? `New injury${checkIn.injury_notes ? ': ' + checkIn.injury_notes : ''}`
                       : 'No new injury'}{' '}
                     ·{' '}
-                    {r.sore_areas.length
-                      ? 'Sore: ' + r.sore_areas.map((a) => areas[a] || a).join(', ')
+                    {checkIn.sore_areas.length
+                      ? 'Sore: ' + checkIn.sore_areas.map((a) => areas[a] || a).join(', ')
                       : 'No soreness'}
                   </p>
                 </article>

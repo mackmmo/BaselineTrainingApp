@@ -1,3 +1,5 @@
+import { formatDuration } from '../../lib/duration.js';
+
 export const dashboardSections = {
   next: 'Next Session',
   upcoming: 'Upcoming sessions',
@@ -96,4 +98,23 @@ export function normalizeDashboard(saved) {
     },
     widgetPeriods,
   };
+}
+
+// Indicators count completed sessions. Never substitute planned minutes for missing logs.
+export function indicatorValue(widgetKey, completedSessions) {
+  if (widgetKey === 'sessions') return completedSessions.length;
+  if (widgetKey === 'time') {
+    const totalMinutes = completedSessions.reduce((total, session) => {
+      const loggedMinutes =
+        session.timer?.started_at != null
+          ? (session.timer.elapsed_ms || 0) / 60000
+          : session.actual_minutes || 0;
+      return total + loggedMinutes;
+    }, 0);
+    return formatDuration(totalMinutes);
+  }
+  const ratedSessions = completedSessions.filter((session) => session.effort != null);
+  if (!ratedSessions.length) return '—';
+  const totalEffort = ratedSessions.reduce((sum, session) => sum + session.effort, 0);
+  return (totalEffort / ratedSessions.length).toFixed(1);
 }

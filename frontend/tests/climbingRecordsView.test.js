@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 test('the records table renders the selected board and its grade', async (t) => {
   // Load JSX through the same aliases and transforms as the app, without opening a port.
   const vite = await createServer({
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => vite.close());

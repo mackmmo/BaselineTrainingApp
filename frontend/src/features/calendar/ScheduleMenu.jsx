@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '../../components/ui/button.jsx';
 import { Popover, PopoverTrigger, PopoverContent } from '../../components/ui/popover.jsx';
 
-export function ScheduleMenu({ onChoose, completed }) {
+export function ScheduleMenu({ onChoose }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -21,7 +21,6 @@ export function ScheduleMenu({ onChoose, completed }) {
         }).map(([key, label]) => (
           <Button
             key={label}
-            disabled={completed && (key === 'day' || key === 'limit')}
             variant="ghost"
             className="w-full justify-start"
             onClick={() => {

@@ -195,7 +195,7 @@ class ClimbSerializer(serializers.Serializer):
     )
 
 
-def validate_schedule_date(serializer, attrs):
+def validate_assessment_date(serializer, attrs):
     day = attrs.get('date')
     if not day or (serializer.instance and serializer.instance.date == day):
         return  # Existing activities can still be finished or corrected.
@@ -355,8 +355,7 @@ class SessionSerializer(serializers.ModelSerializer):
         kind = attrs.get('kind', getattr(self.instance, 'kind', 'training'))
         if 'start_now' in attrs and self.instance:
             raise serializers.ValidationError('Start now is only available for new sessions.')
-        if not attrs.get('start_now'):
-            validate_schedule_date(self, attrs)
+        # A new session is independent of any completed records on the same date.
         if kind != 'climbing':
             attrs.pop('minutes', None)  # Training duration is derived from workout snapshots.
         if self.instance and kind != self.instance.kind:
@@ -559,7 +558,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        validate_schedule_date(self, attrs)
+        validate_assessment_date(self, attrs)
 
         def value(key):
             return attrs.get(key, getattr(self.instance, key, None))

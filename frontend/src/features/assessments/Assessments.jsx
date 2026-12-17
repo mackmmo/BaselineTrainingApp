@@ -26,11 +26,16 @@ export const hands = {
   right: 'Right',
   both: 'Both hands together',
 };
-export function assessmentResult(x) {
-  const unit = x.protocol === 'force_sensor' ? (x.unit === 'kg' ? 'kgf' : 'lbf') : x.unit;
-  return x.hand === 'separate'
-    ? `Left: ${x.left_load ?? '—'} ${unit} · Right: ${x.right_load ?? '—'} ${unit}`
-    : `${x.load ?? '—'} ${unit}`;
+export function assessmentResult(assessment) {
+  const unit =
+    assessment.protocol === 'force_sensor'
+      ? assessment.unit === 'kg'
+        ? 'kgf'
+        : 'lbf'
+      : assessment.unit;
+  return assessment.hand === 'separate'
+    ? `Left: ${assessment.left_load ?? '—'} ${unit} · Right: ${assessment.right_load ?? '—'} ${unit}`
+    : `${assessment.load ?? '—'} ${unit}`;
 }
 const blank = () => ({
   date: new Date().toLocaleDateString('en-CA'),
@@ -56,17 +61,19 @@ export function Assessments({
   onChanged = () => {},
   onHandled = () => {},
 }) {
-  const [rows, setRows] = useState([]),
+  const [assessmentRecords, setAssessmentRecords] = useState([]),
     [draft, setDraft] = useState(blank),
     [editing, setEditing] = useState(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [filter, setFilter] = useState('all');
-  async function refresh() {
-    setRows(await api('assessments/'));
+  async function loadAssessmentList() {
+    // The modal receives its record from the provider and has no list to refresh.
+    if (formOnly) return;
+    setAssessmentRecords(await api('assessments/'));
   }
   useEffect(() => {
-    refresh().catch((e) => setError(e.message));
+    loadAssessmentList().catch((e) => setError(e.message));
   }, []);
   useEffect(() => {
     if (initialRecord) {
@@ -118,14 +125,14 @@ export function Assessments({
           },
     );
   }, [profileWeight, draft.status, draft.date, initialRecord]);
-  const shown = rows
+  const filteredAssessments = assessmentRecords
     .filter(
-      (x) =>
-        (!cycleId || String(x.cycle) === String(cycleId)) &&
-        (filter === 'all' || x.protocol === filter),
+      (assessment) =>
+        (!cycleId || String(assessment.cycle) === String(cycleId)) &&
+        (filter === 'all' || assessment.protocol === filter),
     )
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  async function save(e) {
+  async function saveAssessment(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
@@ -143,7 +150,7 @@ export function Assessments({
           bodyweight: draft.bodyweight === '' ? null : draft.bodyweight,
         },
       );
-      await refresh();
+      await loadAssessmentList();
       await onChanged(saved);
       setDraft(blank());
       setEditing(null);
@@ -156,7 +163,7 @@ export function Assessments({
   return (
     <section className={formOnly ? 'assessment-form-only' : 'assessment-layout'}>
       {error && <AppAlert>{error}</AppAlert>}
-      <AppCard className="panel assessment-form" onSubmit={save} as="form">
+      <AppCard className="panel assessment-form" onSubmit={saveAssessment} as="form">
         <h2>
           {draft.status === 'planned'
             ? 'Schedule assessment'
@@ -465,44 +472,45 @@ export function Assessments({
               ))}
             </AppSelect>
           </AppLabel>
-          {!shown.length && <p>No assessments recorded.</p>}
-          {shown.map((x) => (
-            <AppCard className="panel assessment-record" key={x.id} as="article">
+          {!filteredAssessments.length && <p>No assessments recorded.</p>}
+          {filteredAssessments.map((assessment) => (
+            <AppCard className="panel assessment-record" key={assessment.id} as="article">
               <p className="eyebrow">
-                {x.date} · {protocols[x.protocol]} · {measurements[x.measurement] || 'Custom'}
+                {assessment.date} · {protocols[assessment.protocol]} ·{' '}
+                {measurements[assessment.measurement] || 'Custom'}
               </p>
-              {x.status === 'planned' ? (
+              {assessment.status === 'planned' ? (
                 <h3>Scheduled assessment</h3>
               ) : (
                 <h3>
-                  {assessmentResult(x)}
-                  {x.protocol === 'weighted_hang' ? ' added / assisted' : ''}
+                  {assessmentResult(assessment)}
+                  {assessment.protocol === 'weighted_hang' ? ' added / assisted' : ''}
                 </h3>
               )}
               <p>
-                {x.edge_mm} mm · {x.grip} · {hands[x.hand]}
-                {x.duration_seconds ? ` · ${x.duration_seconds}s` : ''}
+                {assessment.edge_mm} mm · {assessment.grip} · {hands[assessment.hand]}
+                {assessment.duration_seconds ? ` · ${assessment.duration_seconds}s` : ''}
               </p>
-              {x.bodyweight && (
+              {assessment.bodyweight && (
                 <p className="muted">
-                  Bodyweight {x.bodyweight} {x.unit}
+                  Bodyweight {assessment.bodyweight} {assessment.unit}
                 </p>
               )}
-              {x.notes && <p>{x.notes}</p>}
+              {assessment.notes && <p>{assessment.notes}</p>}
               <div className="actions">
-                {x.status === 'planned' && (
+                {assessment.status === 'planned' && (
                   <AppButton
                     disabled={busy}
                     onClick={() => {
                       setDraft({
-                        ...x,
+                        ...assessment,
                         status: 'completed',
-                        load: x.load ?? '',
-                        left_load: x.left_load ?? '',
-                        right_load: x.right_load ?? '',
-                        bodyweight: x.bodyweight ?? '',
+                        load: assessment.load ?? '',
+                        left_load: assessment.left_load ?? '',
+                        right_load: assessment.right_load ?? '',
+                        bodyweight: assessment.bodyweight ?? '',
                       });
-                      setEditing(x.id);
+                      setEditing(assessment.id);
                       setError('');
                       document.querySelector('.assessment-form')?.scrollIntoView({
                         behavior: 'smooth',
@@ -516,17 +524,17 @@ export function Assessments({
                   disabled={busy}
                   onClick={() => {
                     setDraft({
-                      ...x,
-                      load: x.load ?? '',
-                      bodyweight: x.bodyweight ?? '',
+                      ...assessment,
+                      load: assessment.load ?? '',
+                      bodyweight: assessment.bodyweight ?? '',
                     });
-                    setEditing(x.id);
+                    setEditing(assessment.id);
                     document.querySelector('.assessment-form')?.scrollIntoView({
                       behavior: 'smooth',
                     });
                   }}
                 >
-                  {x.status === 'planned' ? 'Edit schedule' : 'Edit results'}
+                  {assessment.status === 'planned' ? 'Edit schedule' : 'Edit results'}
                 </AppButton>
                 <AppButton
                   disabled={busy}
@@ -534,10 +542,10 @@ export function Assessments({
                     if (!(await confirmAction('Delete this assessment?'))) return;
                     setBusy(true);
                     try {
-                      await api(`assessments/${x.id}/`, 'DELETE');
-                      await refresh();
+                      await api(`assessments/${assessment.id}/`, 'DELETE');
+                      await loadAssessmentList();
                       await onChanged();
-                      if (editing === x.id) {
+                      if (editing === assessment.id) {
                         setDraft(blank());
                         setEditing(null);
                       }

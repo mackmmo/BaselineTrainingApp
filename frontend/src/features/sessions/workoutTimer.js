@@ -67,3 +67,13 @@ export function formatTimer(ms) {
   const seconds = Math.floor(ms / 1000);
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
+
+// An explicit start from Up Next resumes the shared clock between sibling workouts.
+// Opening a paused record elsewhere leaves the athlete's pause intact.
+export function timerForEntry(session, user, fromQueue, now = Date.now()) {
+  if (session.status === 'completed') return { ...emptyTimer(), ...session.timer };
+  const saved =
+    session.status === 'planned' ? emptyTimer() : readTimer(user, session.id, session.timer);
+  const timer = saved.started_at == null || fromQueue ? startTimer(saved, now) : saved;
+  return { ...timer, exercise_id: null };
+}

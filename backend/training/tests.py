@@ -759,7 +759,7 @@ class SessionStructureTests(TestCase):
         self.session = created.data
         self.url = f'/api/sessions/{self.session["id"]}/'
 
-    def test_completed_day_blocks_climbing_and_assessment_scheduling(self):
+    def test_completed_day_still_blocks_new_assessments_and_allows_results(self):
         day = self.session['date']
         climb = dict(kind='climbing', climbing_location='indoor', climbing_type='bouldering')
         test = dict(
@@ -775,13 +775,12 @@ class SessionStructureTests(TestCase):
         existing = self.client.post(assessments, dict(test, date=day), format='json')
         self.assertEqual(existing.status_code, 201, existing.data)
         Session.objects.filter(pk=self.session['id']).update(status='completed')
-        for url, data in [('/api/sessions/', climb), (assessments, test)]:
-            blocked = self.client.post(url, dict(data, date=day), format='json')
-            self.assertEqual(blocked.status_code, 400, blocked.data)
-            other = self.client.post(url, dict(data, date='2026-12-11'), format='json')
-            self.assertEqual(other.status_code, 201, other.data)
-            moved = self.client.patch(f'{url}{other.data["id"]}/', {'date': day}, format='json')
-            self.assertEqual(moved.status_code, 400, moved.data)
+        blocked = self.client.post(assessments, dict(test, date=day), format='json')
+        self.assertEqual(blocked.status_code, 400, blocked.data)
+        other = self.client.post(assessments, dict(test, date='2026-12-11'), format='json')
+        self.assertEqual(other.status_code, 201, other.data)
+        moved = self.client.patch(f'{assessments}{other.data["id"]}/', {'date': day}, format='json')
+        self.assertEqual(moved.status_code, 400, moved.data)
         results = dict(status='completed', date=day, left_load=20, right_load=22)
         saved = self.client.patch(f'{assessments}{existing.data["id"]}/', results, format='json')
         self.assertEqual(saved.status_code, 200, saved.data)
@@ -790,23 +789,38 @@ class SessionStructureTests(TestCase):
         )
         self.assertEqual(separate.status_code, 201, separate.data)
 
-    def test_completed_day_rejects_planned_workouts_but_allows_separate_unplanned_session(self):
-        Session.objects.filter(pk=self.session['id']).update(status='completed')
-        payload = {'date': self.session['date'], 'workout_id': self.template.id}
-        self.assertEqual(
-            self.client.post('/api/sessions/', payload, format='json').status_code, 400
+    def test_more_training_after_completion(self):
+        day = self.session['date']
+        Session.objects.filter(pk=self.session['id']).update(
+            status='completed', actual_minutes=37, effort=7
         )
-        other = self.client.post('/api/sessions/', {**payload, 'date': '2026-12-11'}, format='json')
-        self.assertEqual(other.status_code, 201)
-        moved = self.client.patch(
-            f'/api/sessions/{other.data["id"]}/', {'date': payload['date']}, format='json'
+        original = self.client.get(self.url).data
+        workout = {'workout_id': self.template.id}
+        climb = dict(kind='climbing', climbing_location='indoor', climbing_type='bouldering')
+        for payload in [workout, climb]:
+            with self.subTest(payload=payload):
+                # Start each case with only the finished session on this date.
+                created = self.client.post('/api/sessions/', dict(payload, date=day), format='json')
+                self.assertEqual(created.status_code, 201, created.data)
+                self.assertEqual(created.data['status'], 'planned')
+                self.assertNotEqual(created.data['id'], original['id'])
+                url = f'/api/sessions/{created.data["id"]}/'
+                for date in ['2026-12-11', day]:
+                    moved = self.client.patch(url, {'date': date}, format='json')
+                    self.assertEqual(moved.status_code, 200, moved.data)
+                    self.assertEqual(moved.data['date'], date)
+                self.assertEqual(self.client.delete(url).status_code, 204)
+
+        blocked = self.client.post(
+            self.url + 'workouts/', dict(workout, operation='add'), format='json'
         )
-        self.assertEqual(moved.status_code, 400)
-        self.assertEqual(Session.objects.filter(user=self.user, date=payload['date']).count(), 1)
-        extra = self.client.post('/api/sessions/', {**payload, 'start_now': True}, format='json')
-        self.assertEqual(extra.status_code, 201)
+        self.assertEqual(blocked.status_code, 400, blocked.data)
+        extra = self.client.post(
+            '/api/sessions/', dict(workout, date=day, start_now=True), format='json'
+        )
+        self.assertEqual(extra.status_code, 201, extra.data)
         self.assertTrue(extra.data['unplanned'])
-        self.assertEqual(self.client.get(self.url).data['status'], 'completed')
+        self.assertEqual(self.client.get(self.url).data, original)
 
     def test_edit_only_selected_snapshot_and_preserve_identity(self):
         added = self.client.post(

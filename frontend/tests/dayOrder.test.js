@@ -175,7 +175,7 @@ test('delete plan includes each planned parent once and keeps active and logged 
   );
 });
 
-test('only a fully completed day locks scheduled workouts', () => {
+test('a completed day still restricts new assessments', () => {
   const date = '2026-12-13';
   const done = { date, status: 'completed' };
   assert.equal(dayCompleted([], date), false);

@@ -6,6 +6,7 @@ import {
   stopTimer,
   elapsedMs,
   timerMinutes,
+  timerForEntry,
   readTimer,
   cacheTimer,
 } from '../src/features/sessions/workoutTimer.js';
@@ -43,4 +44,16 @@ test('warmups are explicit presets in their own category', () => {
       p.exercises.every((x) => !/warm[ -]?up/i.test(x.name)),
       p.id,
     );
+});
+
+test('session entry starts fresh plans, preserves pauses and resumes queued workouts', () => {
+  const paused = stopTimer(startTimer(emptyTimer(), 1000), 61000);
+  const record = { id: 42, timer: paused, status: 'in_progress' };
+  const enter = (status, fromQueue = false) =>
+    timerForEntry({ ...record, status }, 'test', fromQueue, 100000);
+  assert.equal(enter('planned').elapsed_ms, 0);
+  assert.equal(enter('planned').running_since, 100000);
+  assert.equal(enter('in_progress').running_since, null);
+  assert.equal(elapsedMs(enter('in_progress', true), 101000), 61000);
+  assert.equal(enter('completed', true).running_since, null);
 });

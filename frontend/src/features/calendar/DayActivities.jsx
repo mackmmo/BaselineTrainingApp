@@ -142,7 +142,7 @@ export function DayActivities({
                         onBegin={onBegin}
                         onStart={
                           !futurePlan(s, today) && s.status !== 'completed'
-                            ? () => onBegin(s, false, null, workout?.id)
+                            ? () => onBegin(s, { workoutId: workout?.id })
                             : undefined
                         }
                         onReorder={onExerciseOrder}
