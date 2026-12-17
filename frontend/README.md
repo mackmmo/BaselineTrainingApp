@@ -1,5 +1,7 @@
 # Frontend organization
 
+See the [file audit and session walkthrough](../docs/code-audit.md) for entry points, inactive modules and refactoring priorities.
+
 ```text
 src/
   main.jsx                React entry point and global providers

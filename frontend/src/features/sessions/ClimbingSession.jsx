@@ -1,5 +1,4 @@
 import React from 'react';
-import { WallCrawlTimer } from './WorkoutTimer.jsx';
 import { RouteTagList } from './RouteTagPicker.jsx';
 import { sessionDuration, sessionMinutes } from '../../lib/duration.js';
 import { boards } from './boards.js';
@@ -22,7 +21,7 @@ export function climbingLabel(session) {
   return `${location} · ${climbingTypes[session.climbing_type] || ''}`;
 }
 
-function ClimbList({ climbs, completed }) {
+export function ClimbList({ climbs, completed }) {
   if (!climbs?.length) {
     return completed ? (
       <p className="text-sm text-muted-foreground">No routes or grades logged.</p>
@@ -44,9 +43,10 @@ function ClimbList({ climbs, completed }) {
   );
 }
 
-export function ClimbingDetails({ session, showType = true, busy }) {
-  const runningWallCrawl = !showType && session.status === 'in_progress'
-    && session.climbing_scope === 'wall-crawl';
+export function ClimbingDetails({ session, showType = true }) {
+  const prescription = scopeSummary(session.climbing_type, session.scope_params);
+  const duration =
+    session.minutes > 0 && session.status !== 'completed' ? sessionDuration(session) : '';
 
   return (
     <div className="space-y-3">
@@ -57,19 +57,17 @@ export function ClimbingDetails({ session, showType = true, busy }) {
           {session.effort && ` · RPE ${session.effort}`}
         </p>
       )}
-      {session.scope_name && (
+      {(session.scope_name || prescription || (!showType && duration)) && (
         <div className="rounded-md bg-muted px-3 py-2 text-sm">
           {showType && session.name !== session.scope_name && (
             <strong className="block">{session.scope_name}</strong>
           )}
-          {scopeSummary(session.climbing_type, session.scope_params)}
+          {!showType && duration && <strong className="block">Planned · {duration}</strong>}
+          {prescription}
         </div>
       )}
-      {runningWallCrawl && <WallCrawlTimer key={session.id} session={session} disabled={busy} />}
-      <ClimbList climbs={session.climbs} completed={session.status === 'completed'} />
-      {showType && session.notes && (
-        <p className="text-sm whitespace-pre-wrap">{session.notes}</p>
-      )}
+      {showType && <ClimbList climbs={session.climbs} completed={session.status === 'completed'} />}
+      {showType && session.notes && <p className="text-sm whitespace-pre-wrap">{session.notes}</p>}
     </div>
   );
 }
