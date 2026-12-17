@@ -81,13 +81,16 @@ class ClimbingSessionTests(TestCase):
         live=self.client.patch(f"/api/sessions/{saved['id']}/",patch,format='json').data
         self.assertEqual(live['scope_name'],'Long routes')
 
-    def test_climb_check_round_trip_and_undo(self):
+    def test_route_logs_ignore_legacy_checks(self):
         session = self.create().data
         url = f"/api/sessions/{session['id']}/"
         row = dict(grade='V5', grade_system='v', outcome='attempted', check={'at':9000,'elapsed':3000})
         self.assertEqual(self.client.patch(url,{'climbs':[row]},format='json').status_code,200)
-        self.assertEqual(self.client.get(url).data['climbs'][0]['check'], row.pop('check'))
-        self.assertEqual(self.client.patch(url,{'climbs':[row]},format='json').status_code,200)
+        stored = Session.objects.get(pk=session['id']).climbs[0]
+        self.assertEqual(stored['outcome'], 'attempted')
+        self.assertNotIn('check', stored)
+        # Old rows can still be read without exposing a per-route timestamp.
+        Session.objects.filter(pk=session['id']).update(climbs=[row])
         self.assertNotIn('check',self.client.get(url).data['climbs'][0])
 
     def test_unplanned_abort_after_reload(self):

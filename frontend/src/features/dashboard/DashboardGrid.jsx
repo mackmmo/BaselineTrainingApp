@@ -20,10 +20,12 @@ export function DashboardGrid({settings,onChange,cards,sessions,assessments,rang
   if(!needsWeight)return;
   let active=true;
   setProfile(null);
-  api('profile/').then(({weight,weight_unit})=>{
-   if(active)setProfile({weight,weight_unit});
+  const refresh=()=>setProfileRetry(n=>n+1);
+  window.addEventListener('checkin-weight-saved',refresh);
+  Promise.all([api('profile/'),api('check-ins/weights/')]).then(([{weight,weight_unit},weights])=>{
+   if(active)setProfile({weight,weight_unit,weights});
   }).catch(()=>{if(active)setProfile({failed:true});});
-  return ()=>{active=false;};
+  return ()=>{active=false;window.removeEventListener('checkin-weight-saved',refresh);};
  },[needsWeight,profileRetry]);
  const widthFor=key=>value.widths?.[key]||defaultWidgetWidths[key]||(key.startsWith('chart:')?'half':'full');
  const periodFor=key=>value.widgetPeriods?.[key]||settings;

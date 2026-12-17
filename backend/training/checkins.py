@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from rest_framework import serializers
@@ -6,6 +7,9 @@ from .models import Cycle, Session, TrainingCheckIn, HealthCheckPreference
 
 SORE_AREAS=['fingers','forearms','elbows','shoulders','back','core','hips','knees','legs','other']
 class CheckInInput(serializers.Serializer):
+    weight = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=Decimal('0.01'), required=False)
+    weight_unit = serializers.ChoiceField(choices=['kg','lb'], required=False)
+    creatine_grams = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=Decimal('0'), required=False)
     date=serializers.DateField()
     skipped=serializers.BooleanField(default=False)
     recovery=serializers.IntegerField(min_value=1,max_value=5,required=False)
@@ -17,6 +21,12 @@ class CheckInInput(serializers.Serializer):
             raise serializers.ValidationError('Use today’s local date for a check-in.')
         if not attrs['skipped'] and ('recovery' not in attrs or 'new_injury' not in attrs):
             raise serializers.ValidationError('Choose recovery and whether there is a new injury.')
+        if ('weight' in attrs) != ('weight_unit' in attrs):
+            raise serializers.ValidationError('Provide weight and unit together.')
+        if 'creatine_grams' in attrs and not HealthCheckPreference.objects.filter(
+            user=self.context['request'].user, track_creatine=True
+        ).exists():
+            raise serializers.ValidationError('Enable creatine tracking in Health check first.')
         attrs['sore_areas']=list(dict.fromkeys(attrs['sore_areas']))
         if not attrs.get('new_injury'): attrs['injury_notes']=''
         return attrs
@@ -62,4 +72,5 @@ def models_cycle_filter(cycle):
     return Q(cycle=cycle)|Q(cycle__isnull=True)
 
 class HealthFrequencyInput(serializers.Serializer):
+    track_creatine=serializers.BooleanField(required=False)
     frequency=serializers.ChoiceField(choices=['off','every_workout','daily','weekly','biweekly'])

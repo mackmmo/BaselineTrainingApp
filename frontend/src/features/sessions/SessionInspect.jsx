@@ -1,7 +1,7 @@
 import {ClimbingPlanForm} from './ClimbingPlanForm.jsx';
 import {recordedMs,splitTotal,reviewedTimes} from './exerciseTiming.js';
 import {emptyTimer} from './workoutTimer.js';
-import {ClimbingCompletion} from './ClimbingSession.jsx';
+import {ClimbingCompletion} from './ClimbingCompletion.jsx';
 import {sessionDuration} from '../../lib/duration.js';
 import React, {useState} from 'react';
 import {AppButton, AppLabel, AppInput, AppTextarea} from '../../components/app-ui.jsx';

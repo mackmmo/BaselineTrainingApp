@@ -33,12 +33,3 @@ export function toggleExercise(session,index,now=Date.now()){
  const updated={...timer,exercise_id:null,checks,exercise_ms,updated_at:now};
  return {results,timer:finish?stopTimer(updated,now):updated,finish};
 }
-
-export function climbChecks(rows){
- return Object.fromEntries(rows.flatMap((row,i)=>row.check?[[i,row.check]]:[]));
-}
-export function finishClimbing(timer,rows,now=Date.now()){
- const last=Object.values(climbChecks(rows)).sort((a,b)=>b.elapsed-a.elapsed||b.at-a.at)[0];
- const stopped=stopTimer(timer,now);
- return last?{...stopped,elapsed_ms:last.elapsed,stopped_at:last.at}:stopped;
-}

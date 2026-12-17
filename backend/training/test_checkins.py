@@ -16,6 +16,25 @@ class CheckInTests(TestCase):
         self.session=Session.objects.create(user=self.user,cycle=self.cycle,date=self.today,name='Training',category='Strength',minutes=45)
         self.url=f'/api/sessions/{self.session.id}/check-in/'
 
+    def test_measurements_and_preference(self):
+        prefs = '/api/health-preferences/'
+        answers = {'date':str(self.today),'recovery':4,'new_injury':False}
+        for invalid in [{'weight':0,'weight_unit':'kg'}, {'weight':80}, {'creatine_grams':2}]:
+            self.assertEqual(self.client.post('/api/check-ins/',answers|invalid,format='json').status_code,400)
+        self.client.put(prefs,{'frequency':'weekly','track_creatine':True},format='json')
+        self.assertTrue(self.client.put(prefs,{'frequency':'weekly'},format='json').data['track_creatine'])
+        self.assertEqual(self.client.post(self.url,answers|{'creatine_grams':-1},format='json').status_code,400)
+        self.assertEqual(self.client.post(self.url,answers|{'weight':170,'weight_unit':'lb','creatine_grams':2.5},format='json').status_code,200)
+        row=self.client.post('/api/check-ins/',answers|{'creatine_grams':0},format='json')
+        self.assertEqual(float(row.data['creatine_grams']),0)
+        self.assertEqual(float(self.client.get('/api/check-ins/').data[1]['creatine_grams']),2.5)
+        weights=self.client.get('/api/check-ins/weights/').data
+        self.assertEqual(len(weights),1)
+        self.assertEqual(weights[0]['weight'],170)
+        self.client.force_authenticate(User.objects.create_user('other-lifter'))
+        self.assertEqual(self.client.get('/api/check-ins/weights/').data,[])
+        self.assertFalse(self.client.get(prefs).data['track_creatine'])
+
     def test_schedule_stable_and_once_per_cycle_week(self):
         a=due_checkin(self.session,self.today);b=due_checkin(self.session,self.today)
         self.assertEqual(a,b);self.assertEqual(a['scheduled_date'],self.today)
@@ -58,7 +77,7 @@ class CheckInTests(TestCase):
         self.assertIn(self.client.get('/api/check-ins/').status_code,[401,403])
 
     def test_frequency_preferences_are_owned_and_validated(self):
-        self.assertEqual(self.client.get('/api/health-preferences/').data,{'frequency':'weekly'})
+        self.assertEqual(self.client.get('/api/health-preferences/').data,{'frequency':'weekly','track_creatine':False})
         self.assertEqual(self.client.put('/api/health-preferences/',{'frequency':'off'},format='json').status_code,200)
         self.assertIsNone(due_checkin(self.session,self.today))
         self.assertEqual(self.client.put('/api/health-preferences/',{'frequency':'invalid'},format='json').status_code,400)

@@ -99,10 +99,14 @@ class DashboardPreference(models.Model):
     settings = models.JSONField(default=dict)
 
 class HealthCheckPreference(models.Model):
+    track_creatine = models.BooleanField(default=False)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     frequency = models.CharField(max_length=20, default='weekly', choices=[(x,x) for x in ['off','every_workout','daily','weekly','biweekly']])
 
 class TrainingCheckIn(models.Model):
+    weight = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    weight_unit = models.CharField(max_length=2, choices=[('kg','kg'),('lb','lb')], blank=True)
+    creatine_grams = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     source = models.CharField(max_length=10, default='prompt', choices=[('prompt','Prompt'),('manual','Manual')])
     prompt_key = models.CharField(max_length=150, unique=True, null=True, blank=True)
 

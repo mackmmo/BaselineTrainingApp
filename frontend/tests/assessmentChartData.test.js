@@ -58,3 +58,20 @@ test('no assessment weight fallback when profile weight is unavailable',()=>{
   assert.deepEqual(result.data,[]);
  }
 });
+
+test('S:W uses dated weigh-ins before averaging and falls back to profile for older tests',()=>{
+ const weights=[
+  {recorded_date:'2026-12-13',weight:200,weight_unit:'kg'},
+  {recorded_date:'2026-12-12',weight:100,weight_unit:'kg'},
+  {recorded_date:'2026-12-12',weight:90,weight_unit:'kg'},
+  {recorded_date:'2026-12-10',weight:110.23113109,weight_unit:'lb'}
+ ];
+ const rows=[{...record,date:'2026-12-09'},record,{...record,date:'2026-12-12'}];
+ const chart={strength_mode:'relative'};
+ const daily=assessmentChartData(rows,chart,range,{...profile,weights});
+ assert.deepEqual(daily.data.map(x=>Number(x.left.toFixed(3))),[.5,.8,.4]);
+ const week=assessmentChartData(rows,{...chart,group:'week'},range,{weights});
+ assert.equal(week.omitted,1);
+ assert.equal(week.data[0].left.toFixed(3),'0.600');
+ assert.equal(assessmentChartData(rows,{},range,{weights}).data[1].left,40);
+});

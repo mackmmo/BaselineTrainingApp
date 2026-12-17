@@ -39,7 +39,7 @@ export function WorkoutTimer({
     event.preventDefault();
     const minutes=Number(new FormData(event.currentTarget).get('minutes'));
     const corrected=adjustPausedTimer(timer,minutes);
-    const stamps=[...Object.values(timer.checks||{}),...(session.climbs||[]).map(row=>row.check).filter(Boolean)];
+    const stamps = Object.values(timer.checks || {});
     if(!corrected||stamps.some(check=>check.elapsed>minutes*60000)){setAdjustError('Total time must cover the last checked item.');return;}
     setAdjustError('');
     change(corrected);

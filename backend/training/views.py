@@ -213,7 +213,7 @@ class SessionViewSet(OwnedViewSet):
             if abs((date-timezone.now().date()).days)>1: raise ApiValidationError('Use today’s local date.')
             due=due_checkin(session,date)
             return Response({'due':bool(due),**({'cycle_name':due['cycle'].name,'week_start':due['week_start'],'scheduled_date':due['scheduled_date']} if due else {})})
-        payload=CheckInInput(data=request.data)
+        payload=CheckInInput(data=request.data, context={'request':request})
         payload.is_valid(raise_exception=True)
         data=dict(payload.validated_data)
         date=data.pop('date')
@@ -385,6 +385,11 @@ def analytics(request):
     return Response(aggregate(request.user, query.validated_data))
 
 class TrainingCheckInViewSet(viewsets.GenericViewSet):
+    @action(detail=False, methods=['get'])
+    def weights(self, request):
+        rows = self.get_queryset().filter(skipped=False, weight__isnull=False)
+        return Response(list(rows.values('recorded_date', 'weight', 'weight_unit')))
+
     @action(detail=False, methods=['get'], url_path='due')
     def due(self, request):
         from .checkins import CheckInInput, home_checkin_due
@@ -399,7 +404,7 @@ class TrainingCheckInViewSet(viewsets.GenericViewSet):
     def create(self, request):
         from .checkins import CheckInInput
         from .models import TrainingCheckIn, Cycle
-        payload=CheckInInput(data=request.data);payload.is_valid(raise_exception=True)
+        payload=CheckInInput(data=request.data, context={'request':request});payload.is_valid(raise_exception=True)
         data=dict(payload.validated_data);date=data.pop('date')
         if data.pop('skipped'):
             raise ApiValidationError('Manual check-ins require answers.')
@@ -417,11 +422,11 @@ def health_preferences(request):
     from .models import HealthCheckPreference
     from .checkins import HealthFrequencyInput
     if request.method=='GET':
-        value=HealthCheckPreference.objects.filter(user=request.user).values_list('frequency',flat=True).first()
-        return Response({'frequency':value or 'weekly'})
+        row = HealthCheckPreference.objects.filter(user=request.user).first() or HealthCheckPreference()
+        return Response({'frequency':row.frequency, 'track_creatine':row.track_creatine})
     data=HealthFrequencyInput(data=request.data);data.is_valid(raise_exception=True)
     row,_=HealthCheckPreference.objects.update_or_create(user=request.user,defaults=data.validated_data)
-    return Response({'frequency':row.frequency})
+    return Response({'frequency':row.frequency, 'track_creatine':row.track_creatine})
 
 
 @api_view(['GET','PUT'])

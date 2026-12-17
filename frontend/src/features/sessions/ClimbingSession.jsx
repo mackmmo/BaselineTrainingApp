@@ -1,95 +1,75 @@
-import {SessionEffort} from './SessionEffort.jsx';
-import {CompletionBubble} from './CompletionBubble.jsx';
-import {WallCrawlTimer} from './WorkoutTimer.jsx';
-import {climbChecks,intervals} from './checklist.js';
-import {formatTimer} from './workoutTimer.js';
-import {RouteName} from './RouteName.jsx';
-import {boards} from './boards.js';
-import {RouteTagPicker,RouteTagList} from './RouteTagPicker.jsx';
-import {sessionDuration,sessionMinutes} from '../../lib/duration.js';
-import {problemGrades,routeGrades,climbOutcomes,outcomeLabel} from './climbingLog.js';
-import React,{useState} from 'react';
-import {Plus,X} from 'lucide-react';
-import {Button} from '../../components/ui/button.jsx';
-import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '../../components/ui/dialog.jsx';
-import {AppLabel,AppInput,AppSelect,AppAlert,AppTextarea} from '../../components/app-ui.jsx';
-import {scopeSummary} from './climbingScopes.js';
-export const climbingTypes={bouldering:'Bouldering',rope:'Rope climbing',sport:'Sport',trad:'Trad'};
-export const climbingLabel=s=>boards[s.board_type]||`${s.climbing_location==='indoor'?'Gym':s.climbing_location==='outdoor'?'Outdoor':'Location undecided'} · ${climbingTypes[s.climbing_type]||''}`;
-export function ClimbingDetails({session,showType=true,onToggle,busy}){
- const times=intervals(climbChecks(session.climbs||[]));
- return <div className="space-y-3">{showType&&<p className="text-sm">{climbingLabel(session)}{sessionMinutes(session)>0&&` · ${sessionDuration(session)}`}{session.effort&&` · RPE ${session.effort}`}</p>}{session.scope_name&&<div className="rounded-md bg-muted px-3 py-2 text-sm">{showType&&session.name!==session.scope_name&&<strong className="block">{session.scope_name}</strong>}{scopeSummary(session.climbing_type,session.scope_params)}</div>}{onToggle&&session.climbing_scope==='wall-crawl'&&<WallCrawlTimer key={session.id} session={session} disabled={busy}/>}{session.climbs?.length?<ul className="space-y-2">{session.climbs.map((r,i)=><li key={i} className="flex items-start border-b pb-2 text-sm">
- {onToggle&&<CompletionBubble name={r.name||r.grade+' climb '+(i+1)} checked={!!r.check} disabled={busy} onToggle={()=>onToggle(i)}/>}
- <div className="min-w-0 flex-1 break-words pt-2">
- {r.check&&<small className="float-right tabular-nums text-muted-foreground">{formatTimer(times[i])} elapsed</small>}
- <strong>{r.name||'Unnamed climb'}</strong><div>{r.grade} ({r.grade_system.toUpperCase()}) · {outcomeLabel(r.outcome)}</div><RouteTagList tags={r.tags}/></div></li>)}</ul>:session.status==='completed'?<p className="text-sm text-muted-foreground">No routes or grades logged.</p>:null}{showType&&session.notes&&<p className="text-sm whitespace-pre-wrap">{session.notes}</p>}</div>;
+import React from 'react';
+import { WallCrawlTimer } from './WorkoutTimer.jsx';
+import { RouteTagList } from './RouteTagPicker.jsx';
+import { sessionDuration, sessionMinutes } from '../../lib/duration.js';
+import { boards } from './boards.js';
+import { outcomeLabel } from './climbingLog.js';
+import { scopeSummary } from './climbingScopes.js';
+
+export const climbingTypes = {
+  bouldering: 'Bouldering',
+  rope: 'Rope climbing',
+  sport: 'Sport',
+  trad: 'Trad',
+};
+
+export function climbingLabel(session) {
+  const board = boards[session.board_type];
+  if (board) return board;
+
+  const locations = { indoor: 'Gym', outdoor: 'Outdoor' };
+  const location = locations[session.climbing_location] || 'Location undecided';
+  return `${location} · ${climbingTypes[session.climbing_type] || ''}`;
 }
-function focusHeading(event){
- event.preventDefault();
- event.currentTarget.querySelector('h2')?.focus({preventScroll:true});
+
+function ClimbList({ climbs, completed }) {
+  if (!climbs?.length) {
+    return completed ? (
+      <p className="text-sm text-muted-foreground">No routes or grades logged.</p>
+    ) : null;
+  }
+
+  return (
+    <ul className="space-y-2">
+      {climbs.map((climb, index) => (
+        <li key={index} className="break-words border-b py-2 text-sm">
+          <strong>{climb.name || 'Unnamed climb'}</strong>
+          <div>
+            {climb.grade} ({climb.grade_system.toUpperCase()}) · {outcomeLabel(climb.outcome)}
+          </div>
+          <RouteTagList tags={climb.tags} />
+        </li>
+      ))}
+    </ul>
+  );
 }
-export function ClimbingCompletion({session,busy,error,onClose,onComplete,onDelete,mode,previousList=[]}) {
- const finish=mode==='finish',append=mode==='add';
- const editing=mode==='session';
- const [info,setInfo]=useState(()=>({effort:finish?null:session.effort??'',notes:session.notes||'',actual_minutes:session.actual_minutes||(session.timer?.elapsed_ms?sessionMinutes(session):''),name:session.name}));
- const grades=session.climbing_type==='bouldering'?problemGrades:routeGrades;
- const previous=session.climbs||[];
- const bouldering=session.climbing_type==='bouldering';
- const system=bouldering?'v':'yds';
- const blank=()=>({name:'',grade:'',grade_system:system,outcome:'redpoint',tags:[]});
- const [initialRows]=useState(()=>!append&&previous.length?session.climbs.map(row=>({...row,grade_system:system,grade:row.grade_system===system?row.grade:'',outcome:row.outcome==='sent'?'redpoint':row.outcome})):editing||finish?[]:[blank()]);
- const [rows,setRows]=useState(initialRows);
- const patch=(index,key,value)=>setRows(items=>items.map((row,i)=>i===index?{...row,[key]:value}:row));
- return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
-  <DialogContent onOpenAutoFocus={focusHeading} className="climb-form sm:max-w-xl max-h-[90dvh] overflow-y-auto" aria-describedby="climbing-completion-description">
-   <DialogHeader><DialogTitle tabIndex={-1}>{editing?'Edit climbing session':finish?'Session RPE':bouldering?'Problems & grades':'Routes & grades'}</DialogTitle><DialogDescription id="climbing-completion-description">{climbingLabel(session)}</DialogDescription></DialogHeader>
-   {error&&<AppAlert>{error}</AppAlert>}
-   <form className="space-y-3" onSubmit={e=>{e.preventDefault();onComplete(append?[...previous,...rows]:editing&&rows===initialRows?undefined:rows,editing?{...info,name:info.name.trim(),effort:Number(info.effort),actual_minutes:Number(info.actual_minutes)}:finish?{effort:info.effort}:undefined);}}>
-    <fieldset disabled={busy} className="space-y-3">
-     {finish&&<>
-      <SessionEffort value={info.effort} onChange={effort=>setInfo({...info,effort})}/>
-     </>}
-     {editing&&<>
-      <AppLabel>Session name<AppInput required maxLength={120} value={info.name} onChange={event=>setInfo({...info,name:event.target.value})}/></AppLabel>
-      <div className="grid grid-cols-2 gap-2">
-       <AppLabel>RPE (1–10)<AppInput required type="number" min="1" max="10" value={info.effort} onChange={event=>setInfo({...info,effort:event.target.value})}/></AppLabel>
-       <AppLabel>Actual minutes<AppInput required type="number" min="1" max="1440" value={info.actual_minutes} onChange={event=>setInfo({...info,actual_minutes:event.target.value})}/></AppLabel>
-      </div>
-      <AppLabel>Notes<AppTextarea value={info.notes} onChange={event=>setInfo({...info,notes:event.target.value})}/></AppLabel>
-     </>}
-     {append&&session.load_previous&&<div className="space-y-1">
-      <AppLabel>Previous {bouldering?'problems':'routes'}{session.scope_name?' · '+session.scope_name:''}
-       <AppSelect value="" disabled={!previousList.length||rows.length+previous.length>=200} onChange={e=>{
-        const item=previousList[Number(e.target.value)];
-        setRows(items=>[...items.filter(row=>row.name||row.grade||row.tags?.length),{...blank(),...item,outcome:'attempted'}]);
-       }}>
-        <option disabled value="">{previousList.length?'Select to log':'No matching climbs yet'}</option>
-        {previousList.map((item,i)=><option key={i} value={i}>{item.name} · {item.grade}</option>)}
-       </AppSelect>
-      </AppLabel>
-     </div>}
-     {rows.map((row,i)=><div key={i} className="rounded border p-3 space-y-3">
-      <div className="flex items-start gap-2">
-       <RouteName sessionId={session.id} label={bouldering?'Problem':'Route'} value={row.name||''}
-        onChange={name=>patch(i,'name',name)}
-        onSelect={match=>setRows(items=>items.map((item,index)=>index===i?{...item,...match}:item))}/>
-       <Button type="button" size="icon" variant="ghost" aria-label={`Remove climb ${i+1}`} onClick={()=>setRows(items=>items.filter((_,j)=>j!==i))}><X/></Button></div>
-      <div>
-       <AppLabel>{bouldering?'V grade':'YDS grade'}<AppSelect required={!editing||rows!==initialRows} value={row.grade} onChange={e=>patch(i,'grade',e.target.value)}><option value="" disabled>Select grade</option>{row.grade&&!grades.includes(row.grade)&&<option value={row.grade}>{row.grade}</option>}{grades.map(grade=><option key={grade} value={grade}>{grade}</option>)}</AppSelect></AppLabel>
-      </div>
-      <div role="group" aria-label={`Outcome for climb ${i+1}`} className="grid grid-cols-4 gap-1">
-       {Object.entries(climbOutcomes).map(([value,label])=><Button key={value} type="button" size="sm" variant={row.outcome===value?'default':'outline'} aria-pressed={row.outcome===value} className="px-1 text-xs" onClick={()=>patch(i,'outcome',value)}>{label}</Button>)}
-      </div>
-      <RouteTagPicker tags={row.tags||[]} onChange={tags=>patch(i,'tags',tags)} disabled={busy} climbNumber={i+1}/>
-     </div>)}
-     <Button type="button" variant="outline" size="sm" disabled={rows.length+(append?previous.length:0)>=200} onClick={()=>setRows(items=>[...items,blank()])}><Plus/>Add climb</Button>
-     <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={(finish&&!info.effort)||(append&&!rows.length)||(editing&&!info.name.trim())}>{finish?'Finish session':append?'Save climbs':'Save changes'}</Button>
-      {onDelete&&<Button type="button" variant="ghost" className="text-destructive" onClick={onDelete}>Delete session</Button>}
-      <Button type="button" variant="ghost" onClick={onClose}>Back</Button>
-     </div>
-    </fieldset>
-   </form>
-  </DialogContent>
- </Dialog>;
+
+export function ClimbingDetails({ session, showType = true, busy }) {
+  const runningWallCrawl = !showType && session.status === 'in_progress'
+    && session.climbing_scope === 'wall-crawl';
+
+  return (
+    <div className="space-y-3">
+      {showType && (
+        <p className="text-sm">
+          {climbingLabel(session)}
+          {sessionMinutes(session) > 0 && ` · ${sessionDuration(session)}`}
+          {session.effort && ` · RPE ${session.effort}`}
+        </p>
+      )}
+      {session.scope_name && (
+        <div className="rounded-md bg-muted px-3 py-2 text-sm">
+          {showType && session.name !== session.scope_name && (
+            <strong className="block">{session.scope_name}</strong>
+          )}
+          {scopeSummary(session.climbing_type, session.scope_params)}
+        </div>
+      )}
+      {runningWallCrawl && <WallCrawlTimer key={session.id} session={session} disabled={busy} />}
+      <ClimbList climbs={session.climbs} completed={session.status === 'completed'} />
+      {showType && session.notes && (
+        <p className="text-sm whitespace-pre-wrap">{session.notes}</p>
+      )}
+    </div>
+  );
 }

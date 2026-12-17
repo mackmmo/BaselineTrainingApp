@@ -4,13 +4,14 @@ import {FinishSession} from '../features/sessions/SessionEffort.jsx';
 import {GoalDialog,DayGoals} from '../features/calendar/Goals.jsx';
 import {goalsOn} from '../features/calendar/goals.js';
 import {ScheduleMenu} from '../features/calendar/ScheduleMenu.jsx';
-import {finishClimbing,stamp,toggleExercise} from '../features/sessions/checklist.js';
+import {toggleExercise} from '../features/sessions/checklist.js';
 import {sessionActivityTitle,futurePlan} from '../features/dashboard/homeData.js';
 import {Profile} from '../features/profile/Profile.jsx';
 import {HomeCheckIn} from '../features/health/HomeCheckIn.jsx';
 import {DayPlanner,UnplannedSession} from '../features/calendar/DayPlanner.jsx';
 import {HealthCheck,HealthCheckPrompt} from '../features/health/HealthCheck.jsx';
-import {ClimbingCompletion,ClimbingDetails,climbingLabel} from '../features/sessions/ClimbingSession.jsx';
+import { ClimbingCompletion } from '../features/sessions/ClimbingCompletion.jsx';
+import { ClimbingDetails, climbingLabel } from '../features/sessions/ClimbingSession.jsx';
 import {AppNavigation} from './AppNavigation.jsx';
 import {inCycle} from '../features/dashboard/dashboardData.js';
 
@@ -61,11 +62,11 @@ export default function App() {
   },[]);
   const [pendingCheckIn,setPendingCheckIn]=useState(null);
   const [ratingOpen,setRatingOpen]=useState(false);
-  const [climbingComplete,setClimbingComplete]=useState(false);
+  const [climbLogMode,setClimbLogMode]=useState(false);
   const [unplanned,setUnplanned]=useState(false);
   const [origin,setOrigin]=useState('overview');
   function backToOrigin(){
-    setPage(origin);setError('');setClimbingComplete(false);
+    setPage(origin);setError('');setClimbLogMode(false);
   }
   function openUnplanned(saved){
     setUndoable(false);
@@ -76,12 +77,21 @@ export default function App() {
     setActive({...saved,actual_minutes:''});
     setPage('session');
   }
-  function saveClimbs(climbs,info){
-    return run(async()=>{
-      const saved=await api(`sessions/${active.id}/`,'PATCH',{climbs,...info,...(active.status==='in_progress'?{timer:active.timer}:{})});
-      setActive(current=>info?saved:{...current,climbs:saved.climbs});
-      setSessions(items=>items.map(item=>item.id===saved.id?saved:item));
-      setClimbingComplete(false);
+  function openClimbLog(mode) {
+    setError('');
+    setClimbLogMode(mode);
+  }
+
+  function saveClimbs(climbs, info) {
+    return run(async () => {
+      const payload = { climbs, ...info };
+      if (active.status === 'in_progress') payload.timer = active.timer;
+
+      const saved = await api(`sessions/${active.id}/`, 'PATCH', payload);
+      // Keep unsaved notes and the running clock when only the log changed.
+      setActive(current => info ? saved : { ...current, climbs: saved.climbs });
+      setSessions(items => items.map(item => item.id === saved.id ? saved : item));
+      setClimbLogMode(false);
     });
   }
   const [user, setUser] = useState(undefined),
@@ -314,27 +324,26 @@ export default function App() {
     if(busy)return;
     const {results,timer,finish}=toggleExercise(active,index);
     if(finish)return requestRating(results,timer);
-    saveSession(false,results,undefined,active.status==='completed'?startTimer(timer):timer);
+    saveSession({ results, timer: active.status === 'completed' ? startTimer(timer) : timer });
   }
-  async function requestRating(results=active.results,timer=stopTimer(active.timer)){
+  // Stop the session before opening RPE so time spent filling out the form is excluded.
+  async function requestRating(results = active.results, timer = stopTimer(active.timer)) {
     setError('');
-    cacheTimer(user,active.id,timer);
-    setActive(a=>({...a,results,timer}));
-    if(!await saveSession(false,results,undefined,timer))return;
-    if(active.kind==='climbing'&&!active.climbs.length)setClimbingComplete('finish');
-    else setRatingOpen(true);
+    cacheTimer(user, active.id, timer);
+    setActive(current => ({ ...current, results, timer }));
+    if (!await saveSession({ results, timer })) return;
+
+    if (active.kind === 'climbing' && !active.climbs.length) {
+      setClimbLogMode('finish');
+    } else {
+      setRatingOpen(true);
+    }
   }
-  function checkClimb(index){
-    const climbs=active.climbs.map((row,i)=>{
-      if(i!==index)return row;
-      const {check,...rest}=row;
-      return check?rest:{...row,check:stamp(active.timer)};
-    });
-    return saveClimbs(climbs);
-  }
-  async function saveSession(finish = false, results = active.results, climbs, snapshot=active.timer, effort=null) {
+
+  async function saveSession({
+    finish = false, results = active.results, timer = active.timer, climbs, effort,
+  } = {}) {
     return run(async () => {
-      const timer = !finish?snapshot:active.kind==='climbing'?finishClimbing(snapshot,climbs??active.climbs):snapshot;
       if(finish&&(!Number.isInteger(effort)||effort<1||effort>10))throw new Error('Enter an RPE from 1 to 10.');
       const minutes = timer.started_at == null ? Number(active.actual_minutes)||null : timerMinutes(timer)??(finish?1:null);
       if (minutes > 1440) throw new Error('Workout timer exceeds 24 hours. Pause the timer and use Adjust time to correct the duration.');
@@ -357,7 +366,7 @@ export default function App() {
       if (finish) {
         if(active.status!=='completed')setCompletedId(saved.id);
         setRatingOpen(false);
-        setClimbingComplete(false);
+        setClimbLogMode(false);
         setSelected(saved.date);
         if(active.kind==='climbing')backToOrigin();
         else setUndoable(true);
@@ -523,13 +532,61 @@ export default function App() {
     </div>
    </AppCard>}
   </section>}
-  {page==='session'&&active?.kind==='climbing'&&<section className="session"><AppButton variant="link" onClick={backToOrigin}>Back to {origin==='calendar'?'Scheduler':'Home'}</AppButton><p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p><WorkoutTimer key={active.id} user={user} session={active} disabled={busy} onChange={timer=>setActive(a=>({...a,timer}))}/><AppCard className="panel"><div className="flex gap-2 mb-2">
-      {active.climbs.length<200&&<AppButton className="primary" disabled={busy} onClick={()=>{setError('');setClimbingComplete('add');}}>Log climb</AppButton>}
-      {active.status==='completed'&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('session');}}>Edit session</AppButton>}
-      {active.status!=='completed'&&!!active.climbs.length&&<AppButton disabled={busy} onClick={()=>{setError('');setClimbingComplete('edit');}}>Edit log ({active.climbs.length})</AppButton>}
-    </div><ClimbingDetails session={active} showType={false} busy={busy} onToggle={active.status==="in_progress"?checkClimb:undefined}/>{active.status==='completed'&&<p>RPE {active.effort}</p>}<AppLabel>Notes<AppTextarea value={active.notes} disabled={busy||active.status==='completed'} onChange={e=>setActive(a=>({...a,notes:e.target.value}))}/></AppLabel>{active.status!=='completed'&&<div className="flex flex-wrap gap-2"><AppButton disabled={busy} onClick={()=>saveSession()}>Save progress</AppButton><AppButton className="primary" disabled={busy} onClick={()=>requestRating()}>Complete session</AppButton></div>}</AppCard></section>}
-  {page==='session'&&ratingOpen&&active&&<FinishSession busy={busy} error={error} onClose={()=>setRatingOpen(false)} onFinish={rating=>saveSession(true,active.results,undefined,active.timer,rating)}/>}
-  {page==='session'&&climbingComplete&&active?.kind==='climbing'&&<ClimbingCompletion previousList={active.load_previous?previousClimbs(sessions,active):[]} mode={climbingComplete} session={active} busy={busy} error={error} onClose={()=>setClimbingComplete(false)} onComplete={climbingComplete==='finish'?(rows,info)=>saveSession(true,[],rows,active.timer,info.effort):saveClimbs}/>}
+  {page === 'session' && active?.kind === 'climbing' && (
+    <section className="session">
+      <AppButton variant="link" onClick={backToOrigin}>
+        Back to {origin === 'calendar' ? 'Scheduler' : 'Home'}
+      </AppButton>
+      <p className="text-sm">{longDate(active.date)} · {climbingLabel(active)}</p>
+      <WorkoutTimer key={active.id} user={user} session={active} disabled={busy}
+        onChange={timer => setActive(current => ({ ...current, timer }))} />
+      <AppCard className="panel">
+        <div className="flex gap-2 mb-2">
+          {active.climbs.length < 200 && (
+            <AppButton className="primary" disabled={busy} onClick={() => openClimbLog('add')}>
+              Log climb
+            </AppButton>
+          )}
+          {active.status === 'completed' ? (
+            <AppButton disabled={busy} onClick={() => openClimbLog('session')}>Edit session</AppButton>
+          ) : active.climbs.length > 0 && (
+            <AppButton disabled={busy} onClick={() => openClimbLog('edit')}>
+              Edit log ({active.climbs.length})
+            </AppButton>
+          )}
+        </div>
+        <ClimbingDetails session={active} showType={false} busy={busy} />
+        {active.status === 'completed' && <p>RPE {active.effort}</p>}
+        <AppLabel>
+          Notes
+          <AppTextarea value={active.notes} disabled={busy || active.status === 'completed'}
+            onChange={e => setActive({ ...active, notes: e.target.value })} />
+        </AppLabel>
+        {active.status !== 'completed' && (
+          <div className="flex flex-wrap gap-2">
+            <AppButton disabled={busy} onClick={() => saveSession()}>Save progress</AppButton>
+            <AppButton className="primary" disabled={busy} onClick={() => requestRating()}>
+              Complete session
+            </AppButton>
+          </div>
+        )}
+      </AppCard>
+    </section>
+  )}
+  {page === 'session' && ratingOpen && active && (
+    <FinishSession busy={busy} error={error} onClose={() => setRatingOpen(false)}
+      onFinish={effort => saveSession({ finish: true, effort })} />
+  )}
+  {page === 'session' && climbLogMode && active?.kind === 'climbing' && (
+    <ClimbingCompletion
+      previousList={active.load_previous ? previousClimbs(sessions, active) : []}
+      mode={climbLogMode} session={active} busy={busy} error={error}
+      onClose={() => setClimbLogMode(false)}
+      onComplete={climbLogMode === 'finish'
+        ? (climbs, { effort }) => saveSession({ finish: true, climbs, effort })
+        : saveClimbs}
+    />
+  )}
 
   {page==='health'&&<HealthCheck/>}
   {page==='profile'&&<Profile/>}

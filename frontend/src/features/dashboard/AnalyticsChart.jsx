@@ -17,10 +17,11 @@ export function AnalyticsChart({chart,sessions,assessments=[],range,controls,pro
   const result=assessmentChartData(assessments,chart,range,profile);
   if(result.missingWeight)return <AppCard className="panel" as="section">{controls}{heading}
    {!profile?<p role="status">Loading profile…</p>:profile.failed?
-    <div role="alert">Couldn’t load profile weight. <Button size="sm" onClick={retryProfile}>Retry</Button></div>:
-    <p>Set your bodyweight in Profile to see strength to weight.</p>}
+    <div role="alert">Couldn’t load weight history. <Button size="sm" onClick={retryProfile}>Retry</Button></div>:
+    <p>Log a weight in Health check or set your profile weight.</p>}
   </AppCard>;
-  return <AppCard className="panel" as="section">{controls}{heading}{chart.strength_mode==='relative'&&<p className="text-xs text-muted-foreground">Profile weight · {Number(profile.weight)} {profile.weight_unit}</p>}{result.data.length?<Suspense fallback={<p>Loading chart…</p>}><AssessmentPlot {...result} type={chart.type==='bar'?'bar':'line'}/></Suspense>:<p className="py-6 text-sm text-muted-foreground">No matching assessments in this period.</p>}</AppCard>;
+  return <AppCard className="panel" as="section">{controls}{heading}{chart.strength_mode==='relative'&&<p className="text-xs text-muted-foreground">Latest weigh-in on or before each test{Number(profile.weight)>0&&` · Profile fallback ${Number(profile.weight)} ${profile.weight_unit}`}</p>}
+  {result.omitted>0&&<p className="text-xs text-muted-foreground">{result.omitted} without a prior weight. Set a profile weight to include them.</p>}{result.data.length?<Suspense fallback={<p>Loading chart…</p>}><AssessmentPlot {...result} type={chart.type==='bar'?'bar':'line'}/></Suspense>:result.omitted?null:<p className="py-6 text-sm text-muted-foreground">No matching assessments in this period.</p>}</AppCard>;
  }
  const data=result?.data||[];
  const unit=result?.unit||(chart.metric==='time'?'min':chart.metric==='rpe'?'RPE':chart.metric==='count'?'count':'sessions');

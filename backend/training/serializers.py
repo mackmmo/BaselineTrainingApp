@@ -140,7 +140,6 @@ class WorkoutTimerSerializer(serializers.Serializer):
         return attrs
 
 class ClimbSerializer(serializers.Serializer):
-    check = CompletionStamp(required=False)
     tags = serializers.ListField(child=serializers.ChoiceField(choices=ROUTE_TAGS), required=False, max_length=len(ROUTE_TAGS))
 
     def validate_tags(self, value):

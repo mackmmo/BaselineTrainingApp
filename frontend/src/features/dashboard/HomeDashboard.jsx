@@ -68,8 +68,8 @@ export function HomeDashboard({
   const week = periodSessions(sessions, range),
     rpes = week.filter(s => s.effort != null);
   const history = [...periodSessions(sessions,historyRange)].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  const cards = {
-    next: <AppCard className="panel home-next" as="section">
+  const cards = {next: 
+  <AppCard className="panel home-next" as="section">
  <div className="next-session-clickable" onClick={e=>{if(next&&!e.target.closest('button,a,input,select,textarea'))viewNextSession();}}>
  <div className="flex flex-wrap items-center justify-between gap-x-2">
   <p className="eyebrow">{doneToday?'Today complete':upcoming?'Upcoming':'Next Session'}</p>
